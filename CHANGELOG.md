@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.13
+
+### Changed
+
+- The model menu keeps the superseded models Claude Code still lists (Opus 5, Sonnet 5, Haiku 4.5 and others) under Legacy models, below the current ones.
+- Rewind says when a file stays as it is because a backup failed.
+
+### Fixed
+
+- A very long session (over 512 MB on disk) still reopened with only what came after its last compaction.
+- In a very long session, a message from another Claude session showed only when the turn ended.
+
 ## 0.8.12
 
 ### Fixed
