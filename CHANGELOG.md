@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.14
+
+### Fixed
+
+- Pressing Stop could remove the message you had just sent from the chat.
+
 ## 0.8.13
 
 ### Changed
