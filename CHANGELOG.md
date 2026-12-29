@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.15
+
+### Added
+
+- **Every folder in the window.** With several folders open, Claude reads and edits in all of them the way it does in the first, and can use their skills. A folder you add later joins the running session; its skills come with the next one.
+- **Move to background.** A command or a subagent Claude is waiting on has a button that lets it run on by itself, so Claude goes on without it. It shows after about three seconds.
+- **Autosave.** A file you have unsaved changes in is saved just before Claude reads or edits it, so it works on what you see. Turn it off with `claudeCodeCompanion.autosave`.
+
+### Changed
+
+- Claude waits 5 seconds instead of 20 for a command it runs in your VS Code terminal, then goes on working. It still hears when the command ends.
+
+### Fixed
+
+- A command that outlived its own time limit showed as finished while it was still running. It now stays in the background commands, with its output and Stop.
+
 ## 0.8.14
 
 ### Fixed

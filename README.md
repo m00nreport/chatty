@@ -50,6 +50,11 @@ how the plan is going, and how much each step cost.
 
   ![The folder and branch of a worktree the session moved into](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/worktree.png)
 
+- **Several folders in one window.** With more than one folder open, Claude
+  works in all of them: it reads and edits in the others the way it does in
+  the first, and can use their skills. A session starts in the first folder,
+  and that is the one whose `CLAUDE.md` it reads.
+
 - **Stop All.** Some agents keep working in the background after a turn ends.
   One button stops all of them at once.
 
@@ -311,6 +316,8 @@ session. It opens in an editor tab. You can also press `Ctrl+Alt+C`
   for.
 - `claudeCodeCompanion.dictationKeyterms` - names and terms the microphone
   should expect, such as a product or a library you say often.
+- `claudeCodeCompanion.autosave` - save a file you have unsaved changes in just
+  before Claude reads or edits it, so it works on what you see. On by default.
 - `claudeCodeCompanion.remoteAtStartup` - open every new session on claude.ai
   right away, so you can read and answer it from your phone. **Off by default.
   Read this before you turn it on:** it lets your phone control this computer,
