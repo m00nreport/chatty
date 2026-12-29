@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.16
+
+### Fixed
+
+- Autosave could contact a network server named in a path before you had allowed the read.
+
 ## 0.8.15
 
 ### Added
