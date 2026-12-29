@@ -10,6 +10,8 @@ type Props = {
   video?: boolean;
   /** Where in the video to start, in seconds - where the card's player was. */
   startAt?: number;
+  /** A drawing with no ground of its own, in the theme's ink: it gets the panel's under it. */
+  page?: boolean;
 };
 
 /**
@@ -23,7 +25,7 @@ type Props = {
  * transcript, and the panel's own frame may not go full screen, so this is the
  * larger view there is.
  */
-export function Lightbox({ src, alt, onClose, video = false, startAt = 0 }: Props) {
+export function Lightbox({ src, alt, onClose, video = false, startAt = 0, page = false }: Props) {
   // Read through a ref: every caller passes an inline arrow, and as a
   // dependency of the effect below it took the listener off and put it back
   // on each of their renders - a keystroke in the composer, a frame in the
@@ -66,7 +68,7 @@ export function Lightbox({ src, alt, onClose, video = false, startAt = 0 }: Prop
           onClick={(event) => event.stopPropagation()}
         />
       ) : (
-        <img src={src} alt={alt} />
+        <img src={src} alt={alt} className={page ? 'lightbox-page' : undefined} />
       )}
     </div>
   );

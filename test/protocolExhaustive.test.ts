@@ -137,6 +137,6 @@ describe('what the host sends the webview', () => {
     // Pinning it here too means adding a message type fails in one obvious
     // place instead of leaving a suite that passes while a type goes
     // unexercised.
-    expect(H2W.length).toBe(62);
+    expect(H2W.length).toBe(63);
   });
 });

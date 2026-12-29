@@ -40,8 +40,8 @@ export function WorkflowBlock({
         <span className={`dot ${node.status}`} />
         <span className="agent-label">{node.label}</span>
         <span className="agent-meta">
-          workflow - {statusWord(node.status)}
-          {agentCount > 0 ? ` - ${plural(agentCount, 'agent')}` : ''}
+          {statusWord(node.status)} · workflow
+          {agentCount > 0 ? ` · ${plural(agentCount, 'agent')}` : ''}
         </span>
       </summary>
       <div className="agent-body">

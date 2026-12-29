@@ -6,8 +6,9 @@
  * frame reports. It follows what the phone chose, except "Allow everything",
  * which can only be turned on at the machine itself and is put back.
  *
- * Asked only while Remote is on, and never while a switch made here is still
- * on its way: a turn that began before it reports the mode it began in.
+ * Followed only while Remote is on, but for the CLI's own `default`
+ * (`lostMode`), and never while a switch made here is still on its way: a turn
+ * that began before it reports the mode it began in.
  */
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PERMISSION_OPTIONS, permissionChange, permissionValue } from '../permissionChoice';
@@ -22,6 +23,18 @@ export function reportedMode(message: SDKMessage): unknown {
   return message.type === 'system' && (message.subtype === 'init' || message.subtype === 'status')
     ? (message as { permissionMode?: unknown }).permissionMode
     : undefined;
+}
+
+/**
+ * Whether the CLI is in its own `default`, which asks about every edit and
+ * command and is never what the panel asked for. Two ways lead there, and only
+ * a frame says so (both measured 2026-12-29 on 2.1.358). Leaving plan mode: it
+ * goes there and not back to the mode picked under Plan. And auto mode where
+ * it is not to be had - the model, the account, the organisation - on init or
+ * in a status right after it (`scripts/probe-auto-mode-start.mjs`).
+ */
+export function lostMode(settings: ModeFields, reported: unknown): boolean {
+  return reported === 'default' && !settings.planFirst;
 }
 
 export function answerReportedMode(settings: ModeFields, reported: unknown): ModeAnswer {

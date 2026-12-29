@@ -1,4 +1,4 @@
-import { listSessions } from '@anthropic-ai/claude-agent-sdk';
+import { getSessionInfo, listSessions } from '@anthropic-ai/claude-agent-sdk';
 import { logError } from './log';
 import {
   sessionMarks,
@@ -144,7 +144,13 @@ export async function sessionLists(
    * only on the refresh that unarchived it, lost the first session the
    * moment a second was brought back or anything else redrew the list.
    */
-  keep: ReadonlySet<string> = new Set()
+  keep: ReadonlySet<string> = new Set(),
+  /**
+   * Sessions the reader sorted into groups. Listed however far down they sit,
+   * and beside the ten rather than among them: a group is drawn apart, so its
+   * sessions would otherwise leave the recent list short by as many.
+   */
+  grouped: ReadonlySet<string> = new Set()
 ): Promise<SessionLists> {
   try {
     // The cap goes to the SDK, not just to the walk below. Without it this
@@ -159,7 +165,14 @@ export async function sessionLists(
     // below produces. The sort is kept anyway - it is a couple of hundred items,
     // and an undocumented order is not one to build on.
     const found = await listSessions({ dir, limit: SESSIONS_EXAMINED });
-    const ordered = found.slice().sort((a, b) => b.lastModified - a.lastModified);
+    const newestFirst = (a: { lastModified: number }, b: { lastModified: number }) => b.lastModified - a.lastModified;
+    const examined = found.slice().sort(newestFirst).slice(0, SESSIONS_EXAMINED);
+    // One put in a group long ago can be below everything examined here.
+    const listed = new Set(examined.map(({ sessionId }) => sessionId));
+    const older = await Promise.all(
+      [...grouped].filter((id) => !listed.has(id)).map((id) => getSessionInfo(id, { dir }).catch(() => undefined))
+    );
+    const ordered = [...examined, ...older.filter((session) => session !== undefined)].sort(newestFirst);
     const recent: SessionSummary[] = [];
     const archived: SessionSummary[] = [];
     // Filtering has to happen INSIDE the walk rather than over the first ten:
@@ -170,10 +183,12 @@ export async function sessionLists(
     // others would be missed. The cost stays where it was, because the
     // transcript is read only for a row that will be kept - `archived` comes
     // from `listSessions` itself.
-    for (const session of ordered.slice(0, SESSIONS_EXAMINED)) {
+    let plain = 0;
+    for (const session of ordered) {
       const into = session.archived ? archived : recent;
-      const full = into.length >= (session.archived ? ARCHIVED_LIMIT : SESSION_HISTORY_LIMIT);
-      if (full && !keep.has(session.sessionId)) {
+      const inGroup = !session.archived && grouped.has(session.sessionId);
+      const full = session.archived ? archived.length >= ARCHIVED_LIMIT : plain >= SESSION_HISTORY_LIMIT;
+      if (full && !inGroup && !keep.has(session.sessionId)) {
         continue;
       }
       const marks = await marksOf(dir, session.sessionId);
@@ -185,6 +200,7 @@ export async function sessionLists(
       if (writtenByAnAgent(marks.entrypoint, marks.human)) {
         continue;
       }
+      plain += session.archived || inGroup ? 0 : 1;
       into.push({
         sessionId: session.sessionId,
         // Reaches past the CLI's own drifting summary - see `sessionTitle`,

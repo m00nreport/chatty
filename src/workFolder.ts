@@ -46,6 +46,14 @@
  * checkout after every `cd` into the worktree. The row named that checkout and
  * its branch for the whole of the work.
  *
+ * One call says it before any file is written: `EnterWorktree`, with which the
+ * session itself moves, and `ExitWorktree` back. Until 2026-12-29 the row
+ * waited for the first edit after it, and a session that entered a worktree
+ * and then read for five minutes stood on `master` the whole time - reported
+ * as "why do I not see you go into the worktree". It matters twice in Code
+ * Mode, where a script names its files relative to the folder it moved to: a
+ * relative path says nothing here, so the row would never have moved at all.
+ *
  * An edit OUTSIDE every repository this row reports - an auto-memory file, a
  * scratch file in the temp folder - says nothing either way: the work did not
  * come back, it went somewhere this row does not describe, and sending the row
@@ -115,6 +123,65 @@ export function editedPathsIn(message: unknown): string[] {
   return paths;
 }
 
+/** Where one call, or its answer, puts the session: a file or folder in it, or back home. */
+type Place = { file: string } | 'home';
+
+const ENTER_WORKTREE = 'EnterWorktree';
+const EXIT_WORKTREE = 'ExitWorktree';
+
+/**
+ * Every place a message puts the work, in order: the files it writes and the
+ * worktrees it enters and leaves.
+ *
+ * A worktree made by the call is named by nothing but its name, and is not on
+ * disk yet when the call is announced. Its answer names the folder
+ * (`EnterWorktreeOutput` in the SDK's `sdk-tools.d.ts`), and a reopened
+ * conversation, which keeps no such answer, finds it where the tool says it
+ * puts them.
+ *
+ * Leaving one can be refused, over files not committed, so the call alone says
+ * nothing: `left` is asked whether the one with this id went through.
+ */
+function placesIn(message: unknown, folder: string, left: (call: string) => boolean): Place[] {
+  const record = message as { type?: unknown; message?: { content?: unknown }; tool_use_result?: unknown };
+  if (record?.type === 'user') {
+    const answer = record.tool_use_result as { worktreePath?: unknown; originalCwd?: unknown } | null | undefined;
+    const entered = answer && typeof answer === 'object' ? text(answer.worktreePath) : '';
+    return entered ? [text(answer!.originalCwd) ? 'home' : { file: `${entered}/.` }] : [];
+  }
+  if (record?.type !== 'assistant' || !Array.isArray(record.message?.content)) {
+    return [];
+  }
+  const places: Place[] = [];
+  for (const block of record.message.content as { type?: unknown; id?: unknown; name?: unknown; input?: unknown }[]) {
+    const name = block?.type === 'tool_use' ? text(block.name) : '';
+    const input = block?.input as Record<string, unknown> | undefined;
+    if (name === EXIT_WORKTREE) {
+      if (left(text(block.id))) {
+        places.push('home');
+      }
+    } else if (name === ENTER_WORKTREE) {
+      const path = text(input?.path) || (text(input?.name) && `${folder}/.claude/worktrees/${text(input?.name)}`);
+      if (path) {
+        places.push({ file: `${path}/.` });
+      }
+    } else {
+      places.push(...editedPathsIn({ ...record, message: { content: [block] } }).map((file) => ({ file })));
+    }
+  }
+  return places;
+}
+
+/** The calls a message brings an error for. */
+function failedCallsIn(message: unknown): string[] {
+  const { type, message: inner } = (message ?? {}) as { type?: unknown; message?: { content?: unknown } };
+  return type === 'user' && Array.isArray(inner?.content)
+    ? (inner.content as { type?: unknown; is_error?: unknown; tool_use_id?: unknown }[])
+        .filter((block) => block?.type === 'tool_result' && block.is_error === true)
+        .map((block) => text(block.tool_use_id))
+    : [];
+}
+
 /**
  * The repository a whole conversation was last writing in, read back from its
  * stored messages.
@@ -134,8 +201,13 @@ export function editedPathsIn(message: unknown): string[] {
  * repository.
  */
 export function workRepoIn(messages: unknown[], folder: string, files: FileProbe): string | undefined {
+  // Backwards, so a call's answer has been passed by the time the call comes.
+  const failed = new Set<string>();
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const answer = workRepoOf(messages[index], folder, files);
+    for (const id of failedCallsIn(messages[index])) {
+      failed.add(id);
+    }
+    const answer = workRepoOf(messages[index], folder, files, (call) => !failed.has(call));
     if (answer) {
       return answer.repo;
     }
@@ -150,10 +222,17 @@ export function workRepoIn(messages: unknown[], folder: string, files: FileProbe
  * something - the same rule `workRepoIn` applies across messages, written once
  * so the live row and a reopened one cannot disagree.
  */
-export function workRepoOf(message: unknown, folder: string, files: FileProbe): WorkRepo {
-  const written = editedPathsIn(message);
-  for (let index = written.length - 1; index >= 0; index -= 1) {
-    const answer = workRepoFor(written[index], folder, files);
+export function workRepoOf(
+  message: unknown,
+  folder: string,
+  files: FileProbe,
+  // Live, the answer is still to come and says so itself.
+  left: (call: string) => boolean = () => false
+): WorkRepo {
+  const places = placesIn(message, folder, left);
+  for (let index = places.length - 1; index >= 0; index -= 1) {
+    const place = places[index];
+    const answer = place === 'home' ? { repo: undefined } : workRepoFor(place.file, folder, files);
     if (answer) {
       return answer;
     }
@@ -195,6 +274,10 @@ function workRepoFor(file: string, folder: string, files: FileProbe): WorkRepo {
   if (!file || !folder) {
     return undefined;
   }
+  // Against a folder this row does not know: a script's own, after a `cd`.
+  if (!isAbsolute(file)) {
+    return undefined;
+  }
   // The path is the model's and nobody has approved the call yet. Looking for
   // a `.git` beside `//host/share/x` makes Windows open that share and sign
   // in to it, so a host other than the folder's own is never looked at.
@@ -219,6 +302,11 @@ function workRepoFor(file: string, folder: string, files: FileProbe): WorkRepo {
     return undefined;
   }
   return { repo: sameDirectory(own, there) ? undefined : there };
+}
+
+function isAbsolute(path: string): boolean {
+  const posix = toPosix(path);
+  return posix.startsWith('/') || driveLetter(posix) !== undefined;
 }
 
 /** One spelling for comparing two absolute paths, drive letter included. */

@@ -39,6 +39,6 @@ describe('a work window line with calls in flight', () => {
   it('says running only for the calls the caller names', () => {
     const items = [bash('a', 'done'), bash('b', 'running')];
     expect(workSummary(items, new Set())).toBe('Ran 2 commands');
-    expect(workSummary(items, new Set(['b']))).toBe('Ran 2 commands - 1 running');
+    expect(workSummary(items, new Set(['b']))).toBe('Ran 2 commands · 1 running');
   });
 });

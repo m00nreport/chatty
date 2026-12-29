@@ -56,7 +56,7 @@ describe('code Claude ran that failed, in a work window', () => {
 
   it('is counted as failed on the folded line, and not as a note', () => {
     const items = [tool('Bash', 'a'), tool('Bash', 'b'), failure()] as WorkItem[];
-    expect(workSummary(items, new Set())).toBe('Ran 2 commands - 1 failed');
+    expect(workSummary(items, new Set())).toBe('Ran 2 commands · 1 failed');
   });
 
   it('on its own, with no work before it, stands where it is', () => {

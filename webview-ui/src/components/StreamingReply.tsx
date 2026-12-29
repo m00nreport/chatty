@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { UnfinishedBlock } from './DiagramBlock';
 import { Markdown } from './Markdown';
 import { useStreamText } from '../useStreamBuffer';
 import type { StreamBuffer } from '../session/streamBuffer';
@@ -41,7 +42,9 @@ export function StreamingReply({ buffer }: { buffer: StreamBuffer }) {
           return (
             <Fragment key={start}>
               {index > 0 && '\n'}
-              <Markdown bare text={text.slice(start, end)} fade={fadeIn(reveals, start, end, now)} />
+              <UnfinishedBlock.Provider value={index === starts.length - 1}>
+                <Markdown bare text={text.slice(start, end)} fade={fadeIn(reveals, start, end, now)} />
+              </UnfinishedBlock.Provider>
             </Fragment>
           );
         })}

@@ -11,7 +11,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         entryFileNames: 'assets/index.js',
-        chunkFileNames: 'assets/[name].js',
+        // Mermaid's chunks, one for each kind of diagram and what they share
+        // (`webview-ui/src/diagram.ts`), and beside the panel the two helpers
+        // that it shares with them.
+        chunkFileNames: ({ name }) =>
+          name === 'preload' || name === 'rolldown-runtime' ? 'assets/[name].js' : 'assets/diagrams/[name].js',
+        // Left alone, Vite's import helper lands in the panel, and a diagram
+        // that imports the panel starts a second one: `test/bundleLoads.test.ts`.
+        codeSplitting: { groups: [{ name: 'preload', test: 'vite/preload-helper' }] },
         assetFileNames: 'assets/[name][extname]',
       },
     },

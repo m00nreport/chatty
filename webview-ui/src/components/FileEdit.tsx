@@ -148,13 +148,16 @@ export function FileEditRow({ item }: { item: EditItem }) {
    * file no longer contains. The fold still opens onto what it had been.
    */
   const undone = discarded.has(item.id);
+  // Never made, so the diff below is what it would have been. A red dot was the
+  // only sign of it, over lines drawn exactly as an applied change draws them.
+  const failed = item.status === 'error';
   // Remembered outside the row (`openRows`): a work window forming around it
   // mounts it again, and a diff being read closed under the reader.
   const [expanded, setExpanded] = useState(() => isRowOpen(item));
 
   return (
     <details
-      className={undone ? 'fold edit is-discarded' : 'fold edit'}
+      className={undone ? 'fold edit is-discarded' : failed ? 'fold edit is-failed' : 'fold edit'}
       open={expanded}
       onToggle={(event) => {
         const now = event.currentTarget.open;
@@ -181,6 +184,7 @@ export function FileEditRow({ item }: { item: EditItem }) {
           <span className="edit-add">+{item.added}</span>
           {(!item.whole || item.patch) && <span className="edit-del">-{item.removed}</span>}
         </span>
+        {failed && <span className="edit-failed">not applied</span>}
         {/* Inside a summary, so both of these stop the click short of the
             fold - otherwise the row would open every time a button was used.
             Kept together in one group beside the counts: given an auto margin
@@ -223,6 +227,7 @@ export function FileEditRow({ item }: { item: EditItem }) {
         )}
       </summary>
       <div className="fold-body diff">
+        {failed && item.error && <div className="diff-note is-failed">{item.error}</div>}
         {item.whole && !item.patch && (
           <div className="diff-note">Written whole - the previous version is not in the transcript.</div>
         )}

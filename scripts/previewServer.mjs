@@ -48,16 +48,22 @@ const TYPES = {
  */
 const SHIM = `<script>
   window.__toHost = [];
-  window.acquireVsCodeApi = () => ({
-    postMessage: (message) => window.__toHost.push(message),
-    // Kept where a test can read it: the id stored here is what VS Code hands
-    // back after a reload, and whether it was stored is the thing worth
-    // checking.
-    getState: () => window.__state,
-    setState: (state) => {
-      window.__state = state;
-    },
-  });
+  window.acquireVsCodeApi = () => {
+    // Once a page, as VS Code has it: a panel started twice must fail here too.
+    window.acquireVsCodeApi = () => {
+      throw new Error('An instance of the VS Code API has already been acquired');
+    };
+    return {
+      postMessage: (message) => window.__toHost.push(message),
+      // Kept where a test can read it: the id stored here is what VS Code hands
+      // back after a reload, and whether it was stored is the thing worth
+      // checking.
+      getState: () => window.__state,
+      setState: (state) => {
+        window.__state = state;
+      },
+    };
+  };
 </script>`;
 
 /**
@@ -141,6 +147,9 @@ export function startPreview({ root = WEBVIEW_DIST, port = 0, demo = false, live
         const overlay = demo ? await currentDemoScript() : '';
         body = Buffer.from(
           String(body)
+            // Stamped as `webviewHtml.ts` stamps them: what a chunk imports by
+            // the bare name is then another file, here as in VS Code.
+            .replace(/\/assets\/index\.(?:js|css)/g, '$&?v=preview')
             .replace('<head>', () => `<head>${SHIM}`)
             .replace('</body>', () => `${overlay}${live ? LIVE : ''}</body>`)
         );

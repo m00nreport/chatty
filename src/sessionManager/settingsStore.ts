@@ -21,11 +21,12 @@ export function defaultSettings(): SessionSettings {
     // models (measured 2026-12-21 on 2.1.354). Kept on purpose, by the owner's
     // decision that day.
     effort: 'high',
-    // Not 'dontAsk': that refuses everything non-read-only WITHOUT asking, so
-    // it would make the permission dialog dead code. 'acceptEdits' is the
-    // split worth having - edits inside the project go ahead, and commands,
-    // the network and anything outside it come to the dialog.
-    permissionMode: 'acceptEdits',
+    // The owner's decision of 2026-12-29, and what Claude Code itself starts
+    // in since 2.1.283: a model checks each action and stops the risky ones,
+    // so work goes on without a card for every command. Where auto mode is not
+    // to be had the session runs in 'acceptEdits' (`askForAuto`). It reaches
+    // new installs only: `modeFromBeforeAuto` keeps everybody else on theirs.
+    permissionMode: 'auto',
     // Steering is the CLI's own default and the one worth having: a message
     // sent mid-turn lands at the next tool boundary rather than after it.
     sendMode: 'steer',

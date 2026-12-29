@@ -124,7 +124,7 @@ describe('pushing a permission mode into a running session', () => {
     manager.applySettings({ permissionMode: 'bypassPermissions' } as never);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(manager.getSettings().permissionMode).toBe('acceptEdits');
+    expect(manager.getSettings().permissionMode).toBe('auto');
   });
 
   it('says so through the settings event, so the panel redraws', async () => {
@@ -136,7 +136,7 @@ describe('pushing a permission mode into a running session', () => {
     manager.applySettings({ permissionMode: 'bypassPermissions' } as never);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(settingsEvents).toContain('acceptEdits');
+    expect(settingsEvents).toContain('auto');
   });
 
   it('restores plan mode too when the refused click was leaving it', async () => {

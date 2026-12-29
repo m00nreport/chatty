@@ -49,7 +49,7 @@ export function PlanPin({ items, onDismiss }: { items: PlanItem[]; onDismiss: ()
     <details className={`plan${visible ? ' is-visible' : ''}`} open={false}>
       <summary>
         <span className="plan-label">
-          Plan - {position}
+          Plan · {position}
         </span>
         {current && (
           // Keyed by its words, so the next step is a new element and rises in.

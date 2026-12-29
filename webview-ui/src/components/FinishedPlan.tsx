@@ -34,7 +34,7 @@ export function FinishedPlan({ items, stats }: { items: PlanItem[]; stats?: Step
         <span className="fold-title">Plan</span>
         <span className="fold-preview">
           {items.length === 1 ? '1 step, done' : `${items.length} steps, done`}
-          {total && total.ms > 0 ? ` - ${describeSpan(total.ms)}` : ''}
+          {total && total.ms > 0 ? ` · ${describeSpan(total.ms)}` : ''}
         </span>
       </summary>
       <div className="fold-body">

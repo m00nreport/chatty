@@ -1,6 +1,7 @@
 import type { InstallWay } from '../../../src/types';
 import { getVsCodeApi } from '../vscodeApi';
 import { CodeHead } from './CodeBlock';
+import { Welcome } from './Welcome';
 
 function getClaude(from: 'installer' | 'extension' | 'setting') {
   getVsCodeApi().postMessage({ type: 'getClaude', from });
@@ -24,11 +25,7 @@ export function InstallButton() {
 export function InstallClaude({ ways }: { ways: InstallWay[] }) {
   return (
     <div className="setup">
-      <div className="empty-title">
-        Chatty
-        <br />
-        Runs on Claude Code, which is not installed yet.
-      </div>
+      <Welcome>Runs on Claude Code, which is not installed yet.</Welcome>
       <InstallButton />
       <div>Runs Anthropic's installer in a terminal. Chatty starts by itself when it is done.</div>
 

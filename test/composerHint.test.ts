@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ASK, PLAN, STEER, composerHint } from '../webview-ui/src/composerHint';
+import { ASK, FIRST, PLAN, STEER, composerHint } from '../webview-ui/src/composerHint';
 
 /**
  * What the empty box says.
@@ -34,6 +34,11 @@ describe('what the empty composer says', () => {
   it('gives the line to steering while a turn is running, plan mode or not', () => {
     expect(composerHint({ planFirst: false, busy: true })).toEqual({ placeholder: STEER });
     expect(composerHint({ planFirst: true, busy: true })).toEqual({ placeholder: STEER });
+  });
+
+  it('sends the reader to the opening screen own button first', () => {
+    expect(composerHint({ planFirst: true, busy: false, missing: 'signIn' })).toEqual({ placeholder: FIRST.signIn });
+    expect(composerHint({ planFirst: false, busy: false, missing: 'install' })).toEqual({ placeholder: FIRST.install });
   });
 
   it('shows the suggested next message in an idle box, ahead of the invitation and plan mode', () => {

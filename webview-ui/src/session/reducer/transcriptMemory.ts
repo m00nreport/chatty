@@ -11,6 +11,7 @@
 
 import { PATCH_KEY, writePatchFrom } from '../../../../src/writePatch';
 import type { WritePatch } from '../../../../src/writePatch';
+import { toolError } from '../toolError';
 import { webResultFrom } from '../webResult';
 import type { WebResult } from '../webResult';
 import type { RawMessage } from '../types';
@@ -26,6 +27,15 @@ import type { Block } from './blocks';
  * to wonder which one they have.
  */
 export const WEB_KEY = 'companion_web';
+
+/** On the BLOCK, not the message: one message can carry several results. */
+const ERROR_KEY = 'companion_error';
+
+/** Why this result failed, from either side of the trim. */
+export function errorFrom(block: Block): string | undefined {
+  const kept = block[ERROR_KEY];
+  return typeof kept === 'string' ? kept : toolError(block.content);
+}
 
 /**
  * Strip what the transcript will never draw.
@@ -62,7 +72,9 @@ export function trimForMemory(message: RawMessage): RawMessage {
     message: {
       ...message.message,
       content: content.map((block: Block) =>
-        block?.type === 'tool_result' ? { ...block, content: undefined } : block
+        block?.type === 'tool_result'
+          ? { ...block, content: undefined, ...(block.is_error === true ? { [ERROR_KEY]: toolError(block.content) } : {}) }
+          : block
       ),
     },
   };

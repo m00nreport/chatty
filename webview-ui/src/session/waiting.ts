@@ -73,6 +73,16 @@ export type WaitingLine = {
    * `tone`, which is a paint choice.
    */
   busy?: true;
+  /**
+   * Nothing goes through until this is over, so the live strip says it instead
+   * of what Claude was doing. Set for a retry and for a limit that is reached.
+   * A limit that is only close stops nothing: until 2026-12-29 it took the
+   * strip's heading too, and "Usage" stood there while Claude thought and
+   * wrote its answer.
+   */
+  pause?: true;
+  /** How long the CLI waits before it tries again, in milliseconds. */
+  retryMs?: number;
 };
 
 /** A number the sentence can use: real, finite, above zero. */
@@ -182,8 +192,10 @@ function retryLine(message: FrameLike): WaitingLine {
 
   return {
     text,
-    label: 'Retrying',
+    label: attempt !== undefined && most !== undefined ? `Retrying, ${attempt} of ${most}` : 'Retrying',
     title,
+    pause: true,
+    ...(positive(message.retry_delay_ms) ? { retryMs: message.retry_delay_ms as number } : {}),
     // The last attempt is the one worth noticing: after it the turn fails.
     tone: attempt !== undefined && most !== undefined && attempt >= most ? 'warn' : 'quiet',
   };
@@ -215,6 +227,7 @@ function rateLimitLine(info: RateLimitLike): WaitingLine | undefined {
       // is close. Nothing is going through at all now, and the two states read
       // identically when they share an ink.
       tone: 'danger',
+      pause: true,
       key,
     };
   }
@@ -274,6 +287,27 @@ export function waitingLine(message: FrameLike): WaitingLine | undefined {
     return rateLimitLine(info as RateLimitLike);
   }
   return undefined;
+}
+
+/**
+ * Whether the pause drawn last is over: the CLI has a request going again.
+ *
+ * The strip read "Retrying" off the newest line of the transcript, and the
+ * transcript hears of a reply only when a whole block of it is finished - so
+ * the word stood there through the thought or the paragraph that proved the
+ * retry had worked. The first event of the new request says it at once.
+ *
+ * Main conversation only, both ways: a subagent's request says nothing about
+ * the one this session is waiting on.
+ */
+export function nextPauseOver(over: boolean, message: FrameLike & { event?: unknown; parent_tool_use_id?: unknown }): boolean {
+  if ((message.parent_tool_use_id ?? null) !== null) {
+    return over;
+  }
+  if (message.type === 'stream_event') {
+    return (message.event as { type?: unknown } | undefined)?.type === 'message_start' ? true : over;
+  }
+  return waitingLine(message)?.pause ? false : over;
 }
 
 /** The hour and minute in the reader's own locale - every clock the panel prints. */

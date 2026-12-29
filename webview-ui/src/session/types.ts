@@ -184,6 +184,10 @@ export type ContentItem =
       tone: 'quiet' | 'warn' | 'danger';
       /** See `WaitingLine.busy`: the CLI working on this, not waiting it out. */
       busy?: true;
+      /** See `WaitingLine.pause`: nothing goes through until this is over. */
+      pause?: true;
+      /** See `WaitingLine.retryMs`. */
+      retryMs?: number;
     }
   /**
    * `web` is present only on a WebSearch or WebFetch that has answered: what
@@ -240,6 +244,8 @@ export type ContentItem =
        * carries no old text to do either with.
        */
       patch?: { from: number; to: number };
+      /** Why it was not made, in the CLI's words. Set only with `status: 'error'`. */
+      error?: string;
       added: number;
       removed: number;
       lines: DiffLine[];
@@ -443,38 +449,38 @@ export type SessionView = {
   results: number;
 };
 
+/** A pause the CLI is taking, as the live strip says it. */
+export type LivePause = {
+  /** The transcript line that reported it: what the strip counts its time from. */
+  id: string;
+  label: string;
+  /** The CLI is working on it rather than waiting it out - a compaction. */
+  busy?: true;
+  /** How long until the CLI tries again, from the moment it said so. */
+  retryMs?: number;
+};
+
 /** What to show the user while a turn is still in flight. */
 export type LiveActivity = {
-  /** What is happening right now, e.g. "Running Bash" or "Thinking". */
+  /** What is happening right now, e.g. "Running a command" or "Thinking". */
   label: string;
   /**
    * WHICH branch of `describeActivity` produced that label - what KIND of
-   * moment this is, as opposed to what it is called on screen.
+   * moment this is, as opposed to what it is called on screen. The code reads
+   * this and the reader reads the label, so copy can be reworded freely.
    *
-   * `liveHeading` is the reason it exists. It may replace the label only when
-   * the transcript knew nothing specific, and it used to decide that by
-   * comparing `label` against the two display strings that mean exactly that
-   * ("Working" and "Waiting for Claude", exported from `activity.ts` as
-   * `WORKING_LABEL` / `WAITING_LABEL` for no other purpose). That made copy
-   * load-bearing for logic: rewording a heading the user READS would have
-   * switched the thinking and writing overrides off without touching a line of
-   * logic, and the only warning would have been a unit test complaining about
-   * a string - which reads as a copy change to re-bless rather than as
-   * behaviour that has just been lost. Replaced with this discriminant
-   * 2026-08-29, before it cost anything.
-   *
-   * The seven, in the order `describeActivity` tries them: `waiting` is a
-   * moment the CLI itself reported spending on something other than this
-   * turn - a retry, a rate limit - and it wins outright; `compacting` is the
-   * one such moment that is the CLI working hard rather than waiting, told
-   * apart so the mascot can squint for it; `tool` is a call in flight;
-   * `subagent` is one or more subagents still running; `thinking` is the
-   * newest item on this turn being a thought; `busy` is work already done this
-   * turn with nothing in flight; `idle` is a turn that has produced nothing at
-   * all yet. The last two are the pair that means "nothing more specific is
-   * known", and are the only two `liveHeading` is allowed to override.
+   * `tool` is a call in flight; `subagent` is one the turn cannot go on
+   * without; `thinking` is the newest item on this turn being a thought;
+   * `idle` is everything else, which is Claude being waited for - before its
+   * first word, or after a call it has not answered yet. That second half was
+   * a source and a word of its own, "Working", until 2026-12-29: one wait
+   * under two names.
    */
-  source: 'waiting' | 'compacting' | 'tool' | 'subagent' | 'thinking' | 'busy' | 'idle';
+  source: 'tool' | 'subagent' | 'thinking' | 'idle';
+  /** Set while the newest thing on this turn is a pause: it wins the heading. */
+  pause?: LivePause;
+  /** The ids of the calls running now: what the strip counts their time from. */
+  running: string[];
   /** Tool calls in the CURRENT turn, subagents included. */
   toolCount: number;
   /** Most recent activity, newest last - the lines that scroll and fade. */
@@ -486,7 +492,6 @@ export type LiveActivity = {
 /**
  * Which face the live strip's mascot pulls - `liveMood` in
  * `session/reducer/activity.ts` picks it, `components/Mascot.tsx` draws it.
- * Every source is a mood of its own, except `busy`, which reads as `working`;
- * `writing` is the one moment only a buffer can report.
+ * The rest of them are moments the transcript cannot report.
  */
-export type LiveMood = Exclude<LiveActivity['source'], 'busy'> | 'working' | 'writing';
+export type LiveMood = LiveActivity['source'] | 'writing' | 'waiting' | 'compacting' | 'asking' | 'stopping';

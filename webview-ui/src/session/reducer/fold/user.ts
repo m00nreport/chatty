@@ -12,10 +12,10 @@ import { TERMINAL_LATE_END_TAG, isTerminalLateEnd } from '../../../../../src/ter
 import { TASK_NOTIFICATION_TAG, isStopLine, isTaskNotification } from '../../../../../src/plumbingTurns';
 import { asBlocks, text } from '../blocks';
 import { settledStatusFrom } from '../statuses';
-import { patchFrom, webFrom } from '../transcriptMemory';
+import { errorFrom, patchFrom, webFrom } from '../transcriptMemory';
 import { foldPeer } from './peer';
 import { sendRefused } from '../teams';
-import { MAIN, applyWritePatch, bucketFor, findRow, isRewindPoint, nextId, settle } from './state';
+import { MAIN, applyWritePatch, bucketFor, findRow, isRewindPoint, nextId, noteFailedEdit, settle } from './state';
 import type { FoldState } from './state';
 import type { RawMessage, SentImage } from '../../types';
 
@@ -293,6 +293,9 @@ export function foldUser(
           block.is_error === true ||
           (findRow(state, toolUseId, 'peer') !== undefined && sendRefused(block.content));
         settle(state, toolUseId, failed ? 'error' : 'done', webFrom(message));
+        if (failed) {
+          noteFailedEdit(state, toolUseId, errorFrom(block));
+        }
         // A `Write` over an existing file says here what it really changed.
         if (patch && !failed) {
           applyWritePatch(state, toolUseId, patch);

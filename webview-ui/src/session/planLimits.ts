@@ -60,7 +60,8 @@ function resetsAt(iso: string | null): string | undefined {
  * The letter is what makes two numbers side by side readable at all: `84% 46%`
  * says nothing about which window is which, and the clock glyph in front of
  * them only distinguishes the pair from the context pill, not one of them from
- * the other.
+ * the other. `5h` and `7d` in its place were tried on 2026-12-29 and sent
+ * back the same day.
  */
 type NamedWindow = { letter: string; name: string; window: PlanLimitWindow };
 

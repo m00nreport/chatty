@@ -14,6 +14,7 @@ import { splitReply } from '../../../src/replyQuote';
 import type { TakenBack } from '../session/queuedEdit';
 import { wakeupText, wakeupTitle } from '../session/wakeup';
 import { AgentAnchor } from './AgentBlock';
+import { useBookmark } from './Bookmarks';
 import { CopyReply } from './CopyReply';
 import { WorkflowAnchor } from './WorkflowBlock';
 import { EditContext, FileEditRow } from './FileEdit';
@@ -22,6 +23,7 @@ import { MemoryRecallFold } from './MemoryRecall';
 import { McpCard } from './McpCard';
 import { Markdown } from './Markdown';
 import { ReplyHandoffContext } from './FadeSpan';
+import { BookmarkIcon } from './icons';
 import { handoffFade } from '../session/fade';
 import { PeerMessage } from './PeerMessage';
 import { SentImages } from './SentImages';
@@ -170,6 +172,8 @@ function UserTurn({ node }: { node: Extract<ContentItem, { kind: 'user' }> }) {
  * Read once, when the row mounts; every other reply gets `NO_FADE`.
  */
 function ReplyText({ text, depth }: { text: string; depth: number }) {
+  const { key, on, toggle } = useBookmark(text);
+  const own = depth === 0;
   const handoff = useContext(ReplyHandoffContext);
   // Read once, by the row mounting with it: the handoff stays in context, and
   // re-read by every reply on screen it re-faded any older one whose text
@@ -179,9 +183,28 @@ function ReplyText({ text, depth }: { text: string; depth: number }) {
     // `data-reply-source` is what `SelectionBar` offers Reply over: only
     // the conversation's own replies. What a subagent wrote was never said
     // to the user, and answering it in the main thread would be confusing.
-    <div className="turn-text" data-reply-source={depth === 0 ? '' : undefined}>
+    <div className="turn-text" data-reply-source={own ? '' : undefined} data-reply={own ? key : undefined}>
       <Markdown text={text} copyQuotes fade={fade} />
-      <CopyReply text={text} />
+      {own && on && (
+        // In the margin and always there, so a saved reply is seen in passing.
+        <button
+          type="button"
+          className="turn-bookmarked"
+          aria-label="Remove the bookmark"
+          data-tooltip="Remove the bookmark"
+          onClick={toggle}
+        >
+          <BookmarkIcon filled />
+        </button>
+      )}
+      <div className="turn-actions">
+        {own && !on && (
+          <button type="button" className="turn-copy" data-tooltip="Save this reply to find it again" onClick={toggle}>
+            Bookmark
+          </button>
+        )}
+        <CopyReply text={text} />
+      </div>
     </div>
   );
 }

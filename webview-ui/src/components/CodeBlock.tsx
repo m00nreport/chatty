@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { highlightCode } from '../highlight';
 import { getVsCodeApi } from '../vscodeApi';
 import { useCopied } from './useCopied';
@@ -20,12 +20,12 @@ import { useCopied } from './useCopied';
  * changed - re-highlighting it each time also kept its entry hot in the
  * highlight cache, at the expense of the replies' own blocks.
  */
-export const CodeBlock = memo(function CodeBlock({ text, hint }: { text: string; hint?: string }) {
+export const CodeBlock = memo(function CodeBlock({ text, hint, action }: { text: string; hint?: string; action?: ReactNode }) {
   const { html, language } = highlightCode(text, hint);
 
   return (
     <div className="code-block">
-      <CodeHead label={language ?? hint?.trim().toLowerCase() ?? ''} text={text} />
+      <CodeHead label={language ?? hint?.trim().toLowerCase() ?? ''} text={text} action={action} />
       <pre>
         <code
           className={language ? `hljs language-${language}` : 'hljs'}
@@ -45,15 +45,19 @@ export function CodeHead({
   label,
   text,
   copyLabel = 'Copy code',
+  action,
 }: {
   label: string;
   text: string;
   copyLabel?: string;
+  /** Another button of this block's, before Copy. */
+  action?: ReactNode;
 }) {
   const [copied, flash] = useCopied();
   return (
     <div className="code-head">
       <span className="code-lang">{label}</span>
+      {action}
       {text && (
         <button
           type="button"

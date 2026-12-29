@@ -124,6 +124,20 @@ describe('built webview bundle', () => {
     path.resolve(__dirname, '../webview-dist', name)
   );
 
+  // VS Code loads the panel as `index.js?v=<build>` (`webviewHtml.ts`). A chunk
+  // importing `../index.js` names another URL, so the browser would run the panel
+  // a second time over the first and leave the tab blank at the first diagram.
+  it('has no chunk that imports the panel itself', () => {
+    const assets = path.resolve(__dirname, '../webview-dist/assets');
+    const chunks = fs
+      .readdirSync(assets, { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.js') && name !== 'index.js');
+    expect(chunks.length).toBeGreaterThan(0);
+    expect(
+      chunks.filter((name) => /["'`]\.{1,2}\/index\.js["'`]/.test(fs.readFileSync(path.join(assets, name), 'utf8')))
+    ).toEqual([]);
+  });
+
   it('was built after the sources it is built from', () => {
     for (const output of outputs) {
       if (!fs.existsSync(output)) {

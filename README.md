@@ -58,8 +58,8 @@ and reading your terminals.
 
   ![The model's thinking appearing word by word above the message box](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/thinking.gif)
 
-- **Task Planner.** The model makes a to-do list and keeps it at the top of the
-  chat. Each step gets a check when it is done. When it finishes, you can see
+- **Task Planner.** The model makes a to-do list and keeps it above the message
+  box. Each step gets a check when it is done. When it finishes, you can see
   how long each step took and how many tokens it used. If the work moves on and
   the plan is stale, there is an x to put it away - Claude is told, so it does
   not simply record the same plan again.
@@ -159,7 +159,8 @@ and reading your terminals.
 ## The basics are here too
 
 - Chat in an editor tab, with live Markdown replies and code blocks you can copy
-- Asks you before it runs a command
+- Mermaid diagrams drawn in the reply, with their source one press away
+- Auto mode, or a card that asks you before a command runs
 
   ![A permission card asking before a command runs](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/permission.png)
 
@@ -183,7 +184,7 @@ and reading your terminals.
 
   ![The cost, token, context and plan-limit meters on the message box](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/usage-meters.png)
 
-- Past sessions: open, rename, and go back to them
+- Past sessions: open, rename, archive, sort into groups of your own, and go back to them
 
   ![The opening screen, listing recent sessions](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/session-history.png)
 
@@ -236,6 +237,8 @@ and reading your terminals.
   in the next; reload the window and each comes back the way you left it. A new
   tab opens with whatever you chose last.
 - **Click any image to see it big.**
+- **Bookmarks.** Save a reply you will need again. The list of them stands above
+  the message box, and a click takes you back to the reply.
 - **Reply to part of an answer.** Select text in a reply and press Reply: the
   part you picked goes above the message box and is sent as a quote, so Claude
   knows what you are answering. Copy sits beside it.
@@ -267,7 +270,7 @@ Open the settings menu in the message box to set:
 
 - **Appearance** - turn parts of the panel on or off:
   - **Activity strip** - the live strip and subagent list above the box
-  - **Live plan pin** - keep the plan at the top while the model works
+  - **Live plan pin** - keep the plan above the message box while the model works
   - **Cost counter** - what this session has cost
   - **Token counter** - how many tokens it has used
   - **Context meter** - how full the context is
@@ -294,8 +297,11 @@ Open the settings menu in the message box to set:
 
 Next to the menu you can also set the **permission mode**:
 
-- **Ask for commands** - the one you start with. Edits to files in your
-  folders go ahead; commands and web access ask first
+- **Auto** - the one you start with. A second model checks each action and stops
+  the risky ones, so work goes on without a card for every command. Not every
+  model and account has it; without it the session asks for commands
+- **Ask for commands** - edits to files in your folders go ahead; commands and
+  web access ask first
 - **Plan mode** - Claude works out a plan and waits for you to agree
 - **Read only** - no edits and no commands
 - **Allow everything** - nothing asks

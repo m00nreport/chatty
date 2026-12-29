@@ -83,7 +83,7 @@ import type { ElicitationAsk } from '../elicitation';
 import { emptyCatalogue, seedCatalogue as seedFromLastSession } from './catalogue';
 import { emptyPlan } from './planFold';
 import type { RemotePrompt } from '../remoteMapping';
-import { answerReportedMode, reportedMode } from './modeInForce';
+import { answerReportedMode, lostMode, reportedMode } from './modeInForce';
 import { RemoteControl, type RemoteStatus } from './remoteControl';
 import { handleMessage } from './streamConsumer';
 import type { StreamContext } from './streamConsumer';
@@ -106,6 +106,10 @@ import * as controls from './queryControls';
  */
 export const REFUSED_MODE_MESSAGE =
   'Claude will not widen a running session’s permissions. Start a new session to use this mode - it is remembered, so the next one will open with it.';
+
+/** Said when Auto was picked and this session cannot have it. */
+export const NO_AUTO_MESSAGE =
+  'Auto mode is not available in this session: it depends on the model and on your account. The mode stays as it was.';
 
 /** Said when a switch away from bypass was answered with bypass still on. */
 export const HELD_BYPASS_MESSAGE =
@@ -370,6 +374,15 @@ export class SessionManager extends EventEmitter {
    */
   private heldOver: Pick<SessionSettings, 'permissionMode' | 'planFirst'> | undefined;
 
+  /** The mode a CLI last said it is in, on a frame or in answer to a switch. */
+  private modeSaid: { query: Query; mode: unknown } | undefined;
+
+  /** The CLI the phone put into its Manual, until a mode is picked in the menu. */
+  private manualIn: Query | undefined;
+
+  /** The CLI in which a plan has just been agreed here, until it says which mode it is in now. */
+  private leftPlanIn: Query | undefined;
+
   /**
    * Chosen before a session exists and applied at start; changed mid-session,
    * they are pushed to the running query too, so the two never disagree.
@@ -440,7 +453,7 @@ export class SessionManager extends EventEmitter {
     if (typeof next.planFirst === 'boolean') {
       this.settings.planFirst = next.planFirst;
     }
-    this.pushPermissionMode(before);
+    this.pushPermissionMode(before, next.permissionMode !== undefined);
   }
 
   /**
@@ -627,7 +640,7 @@ export class SessionManager extends EventEmitter {
     const before = this.permissionState();
     this.heldOver = undefined;
     this.settings.permissionMode = mode;
-    this.pushPermissionMode(before);
+    this.pushPermissionMode(before, true);
   }
 
   /** The two fields that together decide the mode, for putting back. */
@@ -660,11 +673,17 @@ export class SessionManager extends EventEmitter {
    * the panel stops the turn indicator on that, and a rejected setting has
    * nothing to do with the turn in flight.
    */
-  private pushPermissionMode(before: Pick<SessionSettings, 'permissionMode' | 'planFirst'>): void {
+  private pushPermissionMode(before: Pick<SessionSettings, 'permissionMode' | 'planFirst'>, picked: boolean): void {
     const mode = effectiveMode(this.settings);
+    // Under the phone's Manual the menu shows a mode that is not in force, so
+    // picking that very one has to be sent too.
+    const overPhone = picked && this.manualIn !== undefined && this.manualIn === this.activeQuery;
+    if (picked) {
+      this.manualIn = undefined;
+    }
     // Nothing to say when the answer has not moved. This is also what keeps a
     // settings write that touched neither field off the wire entirely.
-    if (mode === effectiveMode({ ...this.settings, ...before })) {
+    if (!overPhone && mode === effectiveMode({ ...this.settings, ...before })) {
       return;
     }
     const query = this.activeQuery;
@@ -695,23 +714,33 @@ export class SessionManager extends EventEmitter {
       this.settings.planFirst = before.planFirst;
       this.heldOver = wanted;
       this.emit('settings');
-      this.emit('settingRefused', new Error(REFUSED_MODE_MESSAGE));
+      this.emit('settingRefused', new Error(mode === 'auto' ? NO_AUTO_MESSAGE : REFUSED_MODE_MESSAGE));
     });
   }
 
   /**
    * Every mode switch sent to the CLI goes through here, so `modePushes` -
    * which `followReportedMode` waits on - can never be left counting one that
-   * has already been answered.
+   * has already been answered. It still counts while the answer is dealt with.
    */
-  private sendMode(query: Query, mode: PermissionChoice, refused: (reason: unknown) => void): void {
+  private pushMode(
+    query: Query,
+    mode: PermissionMode,
+    answered: (inForce: PermissionMode | undefined) => void,
+    refused: (reason: unknown) => void
+  ): void {
     this.modePushes += 1;
     void query
-      .setPermissionMode(mode as PermissionMode)
-      .then((answer) => this.followAnsweredMode(query, mode, answer?.mode), refused)
+      .setPermissionMode(mode)
+      .then((answer) => answered(answer?.mode), refused)
       .finally(() => {
         this.modePushes -= 1;
       });
+  }
+
+  /** A mode of the menu's, or the phone's Manual given back to it. */
+  private sendMode(query: Query, mode: PermissionChoice | 'default', refused: (reason: unknown) => void): void {
+    this.pushMode(query, mode as PermissionMode, (inForce) => this.followAnsweredMode(query, mode, inForce), refused);
   }
 
   /**
@@ -725,7 +754,10 @@ export class SessionManager extends EventEmitter {
    * while a later switch is still on its way - that one's answer counts - and
    * not from a CLI this one has already replaced.
    */
-  private followAnsweredMode(query: Query, asked: PermissionChoice, inForce: PermissionMode | undefined): void {
+  private followAnsweredMode(query: Query, asked: PermissionChoice | 'default', inForce: PermissionMode | undefined): void {
+    if (inForce) {
+      this.modeSaid = { query, mode: inForce };
+    }
     if (!inForce || inForce === asked || this.modePushes > 1 || query !== this.activeQuery) {
       return;
     }
@@ -752,16 +784,64 @@ export class SessionManager extends EventEmitter {
   }
 
   /**
+   * Auto mode, asked for once more of a CLI that reports it is not in it: one
+   * that has just left plan mode gives it. One that cannot refuses, and then
+   * the session runs in the mode that asks for commands rather than in the
+   * CLI's own, which asks about every edit too. Shown and not remembered, the
+   * way a refused switch is, so the next session tries again. Without a
+   * banner: for most who meet this Auto was the default and not their pick.
+   */
+  private askForAuto(query: Query): void {
+    const settle = (given: boolean): void => {
+      if (query !== this.activeQuery || effectiveMode(this.settings) !== 'auto') {
+        return;
+      }
+      if (given) {
+        this.modeSaid = { query, mode: 'auto' };
+        return;
+      }
+      this.heldOver ??= this.permissionState();
+      this.adoptMode({ permissionMode: 'acceptEdits', planFirst: false });
+      this.sendMode(query, 'acceptEdits', (reason) => logError('could not leave the CLI’s own mode', reason));
+    };
+    this.pushMode(query, 'auto', (inForce) => settle(inForce !== 'default'), () => settle(false));
+  }
+
+  /**
    * Follow a mode the phone chose, or put back the one it may not choose. See
-   * `modeInForce.ts`. Only while Remote is on: nothing else changes the mode
-   * behind the panel's back, and a rule that only ever has to agree with the
-   * panel is one that can only ever get it wrong.
+   * `modeInForce.ts`. Only while Remote is on, but for the CLI's own
+   * `default` (`lostMode`): nothing else changes the mode behind the panel's
+   * back, and a rule that only ever has to agree with the panel is one that
+   * can only ever get it wrong.
    */
   private followReportedMode(message: SDKMessage): void {
+    const reported = reportedMode(message);
+    const query = this.activeQuery;
+    if (reported === undefined || !query) {
+      return;
+    }
+    const before = this.modeSaid?.query === query ? this.modeSaid.mode : undefined;
+    this.modeSaid = { query, mode: reported };
+    const leftPlan = this.leftPlanIn === query;
+    this.leftPlanIn = undefined;
+    if (lostMode(this.settings, reported) && this.modePushes === 0) {
+      const mode = effectiveMode(this.settings);
+      // The first frame of a CLI too: the phone may have chosen before anything
+      // was sent. It can also mean that auto mode is not to be had, and one
+      // frame cannot tell; the narrower of the two is what stands.
+      if (this.remote.isOn() && !leftPlan && before !== 'default') {
+        this.keepManual(query);
+      } else if (this.manualIn !== query && mode === 'auto') {
+        this.askForAuto(query);
+      } else if (this.manualIn !== query && leftPlan) {
+        this.sendMode(query, mode, (reason) => logError(`could not go back to permission mode ${mode}`, reason));
+      }
+      return;
+    }
     if (!this.remote.isOn()) {
       return;
     }
-    const answer = answerReportedMode(this.settings, reportedMode(message));
+    const answer = answerReportedMode(this.settings, reported);
     if (!answer) {
       return;
     }
@@ -772,17 +852,22 @@ export class SessionManager extends EventEmitter {
       // from a turn that began in bypass, before a switch away from it here,
       // is not the phone's doing.
       const phone = this.modePushes === 0;
-      if (this.activeQuery) {
-        this.sendMode(this.activeQuery, effectiveMode(this.settings), (reason) =>
-          logError('could not put the permission mode back', reason)
-        );
-      }
+      // Back to the phone's own Manual when that is what it was in.
+      this.sendMode(query, this.manualIn === query ? 'default' : effectiveMode(this.settings), (reason) =>
+        logError('could not put the permission mode back', reason)
+      );
       if (phone) {
         this.emit('settingRefused', new Error(REMOTE_BYPASS_MESSAGE));
       }
       return;
     }
     if (this.modePushes > 0) {
+      return;
+    }
+    if (reported === 'default') {
+      // Plan left on the phone, for its Manual or by agreeing to the plan
+      // there: one frame says both, so it is taken for the narrower.
+      this.keepManual(query);
       return;
     }
     // Shown, not remembered: the panel's pick is what is saved, with Plan
@@ -792,6 +877,21 @@ export class SessionManager extends EventEmitter {
       planFirst: this.settings.planFirst && answer.follow.planFirst,
     };
     this.adoptMode(answer.follow);
+  }
+
+  /**
+   * The phone's choice of the CLI's Manual, and the narrower mode: it stands
+   * until somebody picks another in the menu, also once Remote is off or a plan
+   * was agreed. A wider mode is not shown over it, and the menu's nearest one is.
+   */
+  private keepManual(query: Query): void {
+    this.manualIn = query;
+    const { permissionMode } = this.settings;
+    const wider = permissionMode === 'auto' || permissionMode === 'bypassPermissions';
+    if (wider || this.settings.planFirst) {
+      this.heldOver = { ...(this.heldOver ?? this.permissionState()), planFirst: false };
+      this.adoptMode({ permissionMode: wider ? 'acceptEdits' : permissionMode, planFirst: false });
+    }
   }
 
   /**
@@ -886,6 +986,8 @@ export class SessionManager extends EventEmitter {
    * panel showed the work as agreed.
    */
   private leavePlanMode(): void {
+    const planned = this.settings.planFirst || (this.modeSaid?.query === this.activeQuery && this.modeSaid?.mode === 'plan');
+    this.leftPlanIn = planned ? this.activeQuery : undefined;
     this.settings.planFirst = false;
     if (this.heldOver) {
       this.heldOver = { ...this.heldOver, planFirst: false };
@@ -1293,7 +1395,7 @@ export class SessionManager extends EventEmitter {
     if (fastMode !== builtWith.fastMode) {
       this.pushFastMode();
     }
-    this.pushPermissionMode(builtWith);
+    this.pushPermissionMode(builtWith, false);
   }
 
   /**

@@ -20,6 +20,7 @@
 
 import { displayName } from '../../../src/filePaths';
 import { splitLines } from '../diff';
+import { draftLabel } from './callLabel';
 import { asBlocks, text } from './reducer/blocks';
 import { callKind, friendlyToolName, toolSummary } from './reducer/toolDisplay';
 import type { RawMessage } from './types';
@@ -228,7 +229,7 @@ export function draftFrom(name: string, json: string): ToolDraft | undefined {
     kind: 'tool',
     name: friendly,
     summary: toolSummary(name, values),
-    heading: `Preparing ${friendly}`,
+    heading: draftLabel(name, friendly),
     row: kind === 'row',
   };
 }

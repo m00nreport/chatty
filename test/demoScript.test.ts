@@ -81,10 +81,20 @@ describe('the preview demo', () => {
     const payloads = (frames: { type: string; payload?: RawMessage }[]) =>
       frames.filter((frame) => frame.type === 'sdkMessage').map((frame) => frame.payload!);
     const moodOf = (label: string) =>
-      liveMood(describeActivity(buildSessionView(payloads(FACES[label]))), false, false);
+      liveMood(describeActivity(buildSessionView(payloads(FACES[label]))));
 
     expect(moodOf('Running tool')).toBe('tool');
-    expect(moodOf('Working')).toBe('working');
+    expect(moodOf('Three reads at once')).toBe('tool');
+    expect(moodOf('After a tool')).toBe('idle');
+    expect(moodOf('Retrying')).toBe('waiting');
+    // Its subagent is in the pin, and the strip is about the reply.
+    expect(moodOf('Subagent in the background')).toBe('idle');
+    for (const [label, card] of [
+      ['Needs permission', 'permissionRequest'],
+      ['Needs an answer', 'questionRequest'],
+    ]) {
+      expect(FACES[label].map((frame: { type: string }) => frame.type)).toContain(card);
+    }
     expect(moodOf('Waiting for Claude')).toBe('idle');
     expect(moodOf('Thinking')).toBe('idle');
     expect(JSON.stringify(FACES.Thinking)).toContain('thinking_delta');

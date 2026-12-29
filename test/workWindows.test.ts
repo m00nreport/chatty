@@ -177,12 +177,12 @@ describe('the line a folded window says', () => {
   });
 
   it('says how many notes are folded in with the work, last', () => {
-    expect(summary(thinking(), tool('Bash'), text('x'))).toBe('Ran 1 command - 1 note');
-    expect(summary(text('a'), tool('Bash', 'x', 'error'), text('b'), tool('Read', 'r'))).toBe('Ran 1 command and read 1 file - 1 failed - 2 notes');
+    expect(summary(thinking(), tool('Bash'), text('x'))).toBe('Ran 1 command · 1 note');
+    expect(summary(text('a'), tool('Bash', 'x', 'error'), text('b'), tool('Read', 'r'))).toBe('Ran 1 command and read 1 file · 1 failed · 2 notes');
   });
 
   it('says what failed', () => {
-    expect(summary(tool('Bash', 'x', 'error'), tool('Bash'))).toBe('Ran 2 commands - 1 failed');
+    expect(summary(tool('Bash', 'x', 'error'), tool('Bash'))).toBe('Ran 2 commands · 1 failed');
   });
 
   it('names the web', () => {

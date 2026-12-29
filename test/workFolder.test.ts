@@ -226,6 +226,65 @@ describe('another checkout of the same repository', () => {
   });
 });
 
+describe('a session that enters a worktree', () => {
+  const INSIDE = 'C:/work/.claude/worktrees/ui';
+  const withInside = files({
+    'c:/work/.git': null,
+    'c:/work-wt/feature/.git': 'gitdir: C:/work/.git/worktrees/feature\n',
+    'c:/work/.git/worktrees/feature/commondir': '../..\n',
+    'c:/work/.claude/worktrees/ui/.git': 'gitdir: C:/work/.git/worktrees/ui\n',
+    'c:/work/.git/worktrees/ui/commondir': '../..\n',
+  });
+
+  it('is followed there before it has written anything', () => {
+    expect(workRepoOf(edit('EnterWorktree', { path: 'C:\\work-wt\\feature' }), WORKSPACE, withInside)).toEqual({ repo: WORKTREE });
+    expect(workRepoOf(edit('EnterWorktree', { path: INSIDE }), WORKSPACE, withInside)).toEqual({ repo: INSIDE });
+  });
+
+  it('is followed by the answer when the call only named it', () => {
+    const answer = {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'Entered worktree' }] },
+      tool_use_result: { worktreePath: 'C:\\work\\.claude\\worktrees\\ui', message: 'Entered worktree' },
+    };
+    expect(workRepoOf(answer, WORKSPACE, withInside)).toEqual({ repo: INSIDE });
+    // A reopened conversation has the call and not the answer.
+    expect(workRepoIn([edit('EnterWorktree', { name: 'ui' })], WORKSPACE, withInside)).toBe(INSIDE);
+  });
+
+  it('is followed back out', () => {
+    const messages = [edit('EnterWorktree', { path: INSIDE }), edit('ExitWorktree', { action: 'keep' })];
+    expect(workRepoIn(messages, WORKSPACE, withInside)).toBeUndefined();
+    expect(
+      workRepoOf(
+        { type: 'user', message: { content: [] }, tool_use_result: { worktreePath: INSIDE, originalCwd: 'C:/work', action: 'keep' } },
+        WORKSPACE,
+        withInside
+      )
+    ).toEqual({ repo: undefined });
+  });
+
+  // Found by the review of 0.8.21: the tool refuses over files not committed.
+  it('is not left by a call that was refused, nor before the call is answered', () => {
+    const exit = {
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: 'x1', name: 'ExitWorktree', input: { action: 'remove' } }] },
+    };
+    const answer = (is_error: boolean) => ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'x1', is_error, content: '' }] } });
+    const entered = edit('EnterWorktree', { path: INSIDE });
+    expect(workRepoOf(exit, WORKSPACE, withInside)).toBeUndefined();
+    expect(workRepoIn([entered, exit, answer(true)], WORKSPACE, withInside)).toBe(INSIDE);
+    expect(workRepoIn([entered, exit, answer(false)], WORKSPACE, withInside)).toBeUndefined();
+  });
+
+  it('stays there over an edit that names its file relative to it', () => {
+    // What a Code Mode script writes after the move.
+    const relative = edit('Edit', { file_path: 'src/a.ts' });
+    expect(workRepoOf(relative, WORKSPACE, withInside)).toBeUndefined();
+    expect(workRepoIn([edit('EnterWorktree', { path: INSIDE }), relative], WORKSPACE, withInside)).toBe(INSIDE);
+  });
+});
+
 describe('workRepoOf', () => {
   const both = (...paths: string[]) => ({
     type: 'assistant',

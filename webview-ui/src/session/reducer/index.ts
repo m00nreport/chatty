@@ -32,7 +32,7 @@ export { WEB_KEY, trimForMemory } from './transcriptMemory';
 export { readStreamSignal } from './streamSignal';
 export type { StreamSignal } from './streamSignal';
 export { countDescendants, describeActivity, liveHeading, liveMood, liveSubagents } from './activity';
-export type { LiveSubagents } from './activity';
+export type { Asking, LiveNow, LiveSubagents } from './activity';
 
 /**
  * Fold the raw SDK stream into what the UI draws: a main-thread transcript and a

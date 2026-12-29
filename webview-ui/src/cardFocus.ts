@@ -73,7 +73,10 @@ export function useCardFocus(
       return undefined;
     }
     const take = (first: boolean) => {
-      const active = document.activeElement;
+      // A card just answered is folding away and still has the keyboard until
+      // the next frame; it is as good as gone.
+      const at = document.activeElement;
+      const active = at?.closest('[inert]') ? null : at;
       const inside = active !== null && card.current?.contains(active) === true;
       if (inside && !moves) {
         asked.current.done = true;

@@ -12,7 +12,7 @@ import * as path from 'node:path';
  * pinned here.
  *
  * The second is that a section heading looks like a section heading. There is
- * one recipe in this panel - uppercase, 0.82em, 0.04em of tracking - and the
+ * one recipe in this panel - uppercase, `--text-xs`, 0.04em of tracking - and the
  * menu's own title was the single place not using it, which is how "Settings"
  * came to sit in sentence case directly above "SWITCHES".
  */
@@ -218,7 +218,7 @@ describe('a section heading in the panel', () => {
       const body = rule(selector);
       expect(body, `${selector} is not uppercase`).toContain('text-transform: uppercase');
       expect(body, `${selector} has no tracking`).toContain('letter-spacing: 0.04em');
-      expect(body, `${selector} is the wrong size`).toContain('font-size: 0.82em');
+      expect(body, `${selector} is the wrong size`).toContain('font-size: var(--text-xs)');
     }
   });
 

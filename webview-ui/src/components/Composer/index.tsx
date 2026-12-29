@@ -81,6 +81,8 @@ import {
   MusicIcon,
   PeopleIcon,
   SendIcon,
+  LaptopIcon,
+  PhoneIcon,
   SparkleIcon,
   TerminalIcon,
   TextLinesIcon,
@@ -143,6 +145,10 @@ type Props = {
     previews?: SentImage[]
   ) => void;
   onInterrupt: () => void;
+  /** Stop was pressed and has not taken effect yet. */
+  stopping: boolean;
+  /** What the opening screen is asking for first. */
+  missing: 'signIn' | 'install' | undefined;
   onChange: (change: Partial<SessionSettings>) => void;
   settings: SessionSettings;
   models: ModelChoice[];
@@ -276,6 +282,8 @@ type Props = {
 export function Composer({
   onSend,
   onInterrupt,
+  stopping,
+  missing,
   onChange,
   settings,
   models,
@@ -836,7 +844,7 @@ export function Composer({
     ...(fast.description ? { description: fast.description } : {}),
     ...(fast.disabled ? { disabled: true } : {}),
   };
-  const hint = composerHint({ planFirst: settings.planFirst, busy, suggestion });
+  const hint = composerHint({ planFirst: settings.planFirst, busy, suggestion, missing });
   const efforts = effortsFor(levels);
   const trigger = settingsTrigger({
     models,
@@ -972,7 +980,11 @@ export function Composer({
               The trigger names the model and the effort rather than the word
               "Settings" (2026-10-18): by that same rule the model is a state,
               and it was the one only readable by opening the menu. See
-              `settingsTrigger` for the forms it takes before the catalogue. */}
+              `settingsTrigger` for the forms it takes before the catalogue.
+
+              Splitting it was tried on 2026-12-29 - the model and the effort
+              here, the rest behind a button of sliders - and the owner sent it
+              back the same day: pressing the model IS how settings open. */}
           <Pick
             title="Settings"
             label={trigger.label}
@@ -1207,14 +1219,18 @@ export function Composer({
             <button
               type="button"
               className={`composer-remote composer-remote-${remote.state}`}
+              aria-label="Remote"
               onClick={() => onRemote(remote.state === 'off' || remote.state === 'error')}
               data-tooltip={remoteTooltip(remote)}
             >
-              <span className="composer-remote-dot" aria-hidden="true" />
-              {/* One word in every state. The dot carries which state it is,
-                  and the label changing under the cursor is how a control that
-                  is one thing reads as four. */}
-              Remote
+              {/* A phone, and a laptop on its neighbour: two hollow dots side by
+                  side read as a pair of radio buttons with neither chosen. Its
+                  colour carries the state and its screen is lit while it is on.
+                  One word in every state - the label changing under the cursor
+                  is how a control that is one thing reads as four - and no
+                  word at all where the row has no room for it. */}
+              <PhoneIcon on={remote.state === 'connected'} />
+              <span className="composer-remote-label">Remote</span>
             </button>
           )}
 
@@ -1233,11 +1249,12 @@ export function Composer({
             <button
               type="button"
               className={`composer-remote composer-remote-${device.state}`}
+              aria-label="Device"
               onClick={() => onDevice(device.state === 'off' || device.state === 'error')}
               data-tooltip={deviceTooltip(device)}
             >
-              <span className="composer-remote-dot" aria-hidden="true" />
-              Device
+              <LaptopIcon on={device.state === 'connected'} />
+              <span className="composer-remote-label">Device</span>
             </button>
           )}
 
@@ -1256,6 +1273,7 @@ export function Composer({
           <ComposerActions
             busy={busy}
             working={working}
+            stopping={stopping}
             // A click leaves focus on the button, so the next keystrokes miss
             // the input - and when the button then goes disabled or away,
             // focus is on nothing at all. Both hand it back to the input.

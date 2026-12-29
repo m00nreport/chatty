@@ -265,7 +265,9 @@ export function describeRun(outcome: RunOutcome): string {
  */
 export function describeLateEnd(finished: RunFinished): string {
   const body = withOutput(
-    `${finishedHead(finished)} It was started earlier with run_in_terminal - by this session ` +
+    // The person's line ends here and the model's begins: the second sentence
+    // names our tools, and drawn it was three centred lines of plumbing.
+    `${finishedHead(finished)}\nIt was started earlier with run_in_terminal - by this session ` +
       `or by one of its subagents - and was reported as still running at the time. Nothing new ` +
       `was started. Only the end of its output is below; read_terminal with id ${finished.id} ` +
       `reads more of it.`,

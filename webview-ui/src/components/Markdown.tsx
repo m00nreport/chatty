@@ -8,6 +8,7 @@ import { looksLikePath } from '../../../src/filePaths';
 import { BARE_PATH_CLASS, remarkBarePaths } from '../remarkBarePaths';
 import { getVsCodeApi } from '../vscodeApi';
 import { CodeBlock } from './CodeBlock';
+import { DiagramBlock } from './DiagramBlock';
 import { quoteSource } from '../richCopy';
 import { CopyButton } from './CopyReply';
 import { FadeSpan } from './FadeSpan';
@@ -233,7 +234,8 @@ const MARKDOWN_COMPONENTS = {
     }
     // A fence keeps a trailing newline from the source that would show
     // as an empty last line.
-    return <CodeBlock text={content.replace(/\n$/, '')} hint={named?.[1]} />;
+    const code = content.replace(/\n$/, '');
+    return named?.[1] === 'mermaid' ? <DiagramBlock text={code} /> : <CodeBlock text={code} hint={named?.[1]} />;
   },
 };
 

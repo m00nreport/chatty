@@ -112,7 +112,7 @@ describe('a tool call the model is still writing', () => {
       kind: 'tool',
       name: 'Bash',
       summary: 'npm run te',
-      heading: 'Preparing Bash',
+      heading: 'Writing a command',
     });
   });
 

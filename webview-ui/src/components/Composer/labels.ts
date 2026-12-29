@@ -567,6 +567,13 @@ export const PERMISSION_LABELS: Record<
     description: 'Claude can only read; everything else is refused',
     title: 'Anything a saved rule already allows still runs.',
   },
+  auto: {
+    label: 'Auto',
+    // Stops rather than asks: a refused action goes back to Claude with the
+    // reason, and the card comes only when that keeps happening.
+    description: 'A second model stops risky actions',
+    title: 'Not every model and account has it. Without it, the session asks for commands instead.',
+  },
   bypassPermissions: {
     label: 'Allow everything',
     description: 'Everything runs without asking',

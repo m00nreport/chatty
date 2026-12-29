@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { reducedMotion } from '../reducedMotion';
 import { workRows, type WorkNode, type WorkRow } from '../session/reducer';
 import { workSummary } from '../session/workSummary';
 import { holdsOpenRow } from './openRows';
@@ -12,10 +13,6 @@ export const WORK_ROWS = 5;
 
 /** main.css's `--ease`: the animations here run from script, where a CSS variable does not reach. */
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
-
-function reducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-}
 
 /**
  * A stretch of a turn's work in one window - the "compact work" switch, and
@@ -57,7 +54,12 @@ export function WorkWindow({ node, row }: { node: WorkNode; row: (item: WorkRow,
 
   const showsRows = open || node.live || folding;
   const windowed = !open && (node.live || folding);
-  const shown = workRows(node.items);
+  const grouped = workRows(node.items);
+  // Finished and opened, a window that holds one run of calls and nothing else
+  // shows the calls: "Read 2 files" opened onto "2 tool calls", which opened
+  // onto the files. While it works the run stays one row that grows.
+  const only = grouped.length === 1 ? grouped[0]! : undefined;
+  const shown: WorkRow[] = open && !node.live && only?.kind === 'toolGroup' ? only.tools : grouped;
   const clipped = windowed && shown.length > WORK_ROWS;
 
   // The items there were when the rows were last drawn, which do not play an
@@ -169,7 +171,7 @@ export function WorkWindow({ node, row }: { node: WorkNode; row: (item: WorkRow,
   const long = useLongRunning(node.items);
   const state = `${node.live ? ' is-live' : ''}${open ? ' is-open' : ''}${clipped ? ' is-clipped' : ''}`;
   return (
-    <div className={`work${state}`} style={{ '--work-rows': WORK_ROWS } as CSSProperties}>
+    <div className={`work${state}`} data-work={node.id} style={{ '--work-rows': WORK_ROWS } as CSSProperties}>
       <button type="button" className="work-head" aria-expanded={open} onClick={toggle}>
         <span className="caret" aria-hidden="true" />
         <span className="work-summary">{workSummary(node.items, long)}</span>

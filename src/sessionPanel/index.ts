@@ -44,6 +44,7 @@ import type { SaidLimits } from '../limitNotice';
 import type { IdleCompactions } from '../idleCompaction';
 import { type FileProbe, nextWorkRepo, workRepoIn } from '../workFolder';
 import { withUnansweredQuestions } from '../unansweredQuestions';
+import { randomUUID } from 'node:crypto';
 import { closeSync, fstatSync, openSync, readFileSync, readSync, readdirSync } from 'node:fs';
 import { ForkedSkillWatch } from '../forkedSkillWatch';
 import { mostRecent, promote } from '../askCommand';
@@ -53,6 +54,7 @@ import type { WorkflowAgentChunk } from '../workflowAgentTranscript';
 import { PEER_KIND, markPeerRows, unseenPeerFrames } from '../peerMessages';
 import { parseTranscriptLines } from '../transcriptLines';
 import { sessionLists, sessionTitle } from '../sessions';
+import { areGroups, changeGroup, groupOf, moveToGroup, moveToNamed, type GroupAction, type SessionGroup } from '../sessionGroups';
 import { mcpSettling } from '../mcpServers';
 import { isAuthFailure, signInThroughTerminal, SIGNED_OUT_MESSAGE } from '../claudeAuth';
 import { signInEnding, SIGN_IN_ENDING_DISMISSED_KEY } from '../signInEnding';
@@ -89,14 +91,17 @@ import {
 import type { HandOver } from '../dictation';
 import { offeredLanguages } from '../dictation/options';
 import type { ActiveFile } from '../activeSelection';
+import { areBookmarks, withBookmark, type Bookmark } from '../bookmarks';
 import {
   PendingUntilListening,
   rememberable,
   forNewTabs,
   REMEMBERED_SETTINGS_KEY,
+  SESSION_SETTINGS_KEY,
   rememberForSession,
   forgetForSession,
   settingsForSession,
+  valueForSession,
   dismissedPlanFor,
   reusablePlanLimits,
   withKnownCredits,
@@ -189,19 +194,6 @@ const CATALOGUE_KEY = 'claudeCodeCompanion.catalogue';
 const RADIO_KEY = 'claudeCodeCompanion.radio';
 
 /**
- * Each conversation's own choices, keyed by session id.
- *
- * Reported 2026-08-28: pick Opus in one tab, Haiku in another, reload the
- * window, and BOTH tabs came back on Haiku. With a single stored entry every
- * panel wrote it and every panel read it back, so the last choice made
- * anywhere silently re-pointed conversations that were never asked about.
- *
- * A tab is a conversation, and the model it is being held with belongs to it.
- * So this is consulted after the global one and wins where it has an answer.
- */
-const SESSION_SETTINGS_KEY = 'claudeCodeCompanion.settingsBySession';
-
-/**
  * Which plan each conversation's reader threw away, as its signature.
  *
  * The FOURTH place a plan lives, and the one the dismissal missed: the panel
@@ -214,6 +206,12 @@ const SESSION_SETTINGS_KEY = 'claudeCodeCompanion.settingsBySession';
  * plan: throwing away the first must not suppress the next.
  */
 const DISMISSED_PLAN_KEY = 'claudeCodeCompanion.dismissedPlan';
+
+/** The groups the reader sorted this workspace's past sessions into - see `sessionGroups.ts`. */
+const SESSION_GROUPS_KEY = 'claudeCodeCompanion.sessionGroups';
+
+/** The replies each session's reader bookmarked - see `bookmarks.ts`. */
+const BOOKMARKS_KEY = 'claudeCodeCompanion.bookmarks';
 
 /**
  * Where the last plan-limits reading is kept.
@@ -1036,6 +1034,9 @@ export class SessionPanel {
           const isNew = this.sessionId !== id;
           this.sessionId = id;
           this.postToWebview({ type: 'sessionId', sessionId: id });
+          if (isNew) {
+            this.publishBookmarks();
+          }
           // The moment a tab becomes a conversation, its current settings
           // become that conversation's. Without this a session chosen for
           // before its first turn - which is when the picker is normally
@@ -1425,8 +1426,80 @@ export class SessionPanel {
    * panel works perfectly well without it.
    */
   private async publishSessions(): Promise<void> {
-    const { recent, archived } = await sessionLists(this.folder(), undefined, this.unarchived);
-    this.postToWebview({ type: 'sessions', sessions: recent, archived });
+    const grouped = new Set(this.sessionGroups().flatMap(({ sessions }) => sessions));
+    const { recent, archived } = await sessionLists(this.folder(), undefined, this.unarchived, grouped);
+    // Read again: the list took a while, and a group can have changed in it.
+    this.postToWebview({ type: 'sessions', sessions: recent, archived, groups: this.sessionGroups() });
+  }
+
+  private sessionGroups(): SessionGroup[] {
+    const stored = this.context.workspaceState.get<unknown>(SESSION_GROUPS_KEY);
+    return areGroups(stored) ? stored : [];
+  }
+
+  private keepGroups(groups: SessionGroup[]): void {
+    void this.context.workspaceState.update(SESSION_GROUPS_KEY, groups);
+    void this.publishSessions();
+  }
+
+  /**
+   * Ask which group a session goes into. VS Code's own list and box, because
+   * the same question is asked from the opening screen and from the command.
+   */
+  private async groupSessionById(sessionId: string): Promise<void> {
+    const groups = this.sessionGroups();
+    const current = groupOf(groups, sessionId);
+    const ask = (): Thenable<string | undefined> =>
+      vscode.window.showInputBox({ title: 'New group', prompt: 'What to call the group', placeHolder: 'Release 2.0' });
+    if (groups.length === 0) {
+      const name = await ask();
+      if (name) {
+        this.keepGroups(moveToNamed(this.sessionGroups(), sessionId, name, randomUUID()));
+      }
+      return;
+    }
+    type Choice = vscode.QuickPickItem & { group?: string; to: 'group' | 'new' | 'none' };
+    const choice = await vscode.window.showQuickPick<Choice>(
+      [
+        ...groups.map(({ id, name }): Choice => ({
+          label: name,
+          description: id === current?.id ? 'it is here now' : undefined,
+          group: id,
+          to: 'group',
+        })),
+        { label: '$(add) New group...', to: 'new' },
+        ...(current ? [{ label: `$(close) Take out of ${current.name}`, to: 'none' } as Choice] : []),
+      ],
+      { title: 'Move session to a group' }
+    );
+    const name = choice?.to === 'new' ? await ask() : undefined;
+    // Read again, as every answer took the reader a while.
+    if (name) {
+      this.keepGroups(moveToNamed(this.sessionGroups(), sessionId, name, randomUUID()));
+    } else if (choice && choice.to !== 'new') {
+      this.keepGroups(moveToGroup(this.sessionGroups(), sessionId, choice.group));
+    }
+  }
+
+  /** The Move Session to Group command, for the conversation in this tab. */
+  async group(): Promise<void> {
+    const sessionId = this.tabTitle.sessionId;
+    if (sessionId) {
+      await this.groupSessionById(sessionId);
+    } else {
+      void vscode.window.showInformationMessage('Send a message first: a session can go into a group once it has started.');
+    }
+  }
+
+  private async pressGroup(id: string, action: GroupAction): Promise<void> {
+    const group = this.sessionGroups().find((one) => one.id === id);
+    if (!group) {
+      return;
+    }
+    const name = action === 'rename' ? await vscode.window.showInputBox({ title: 'Rename group', value: group.name }) : '';
+    if (name !== undefined) {
+      this.keepGroups(changeGroup(this.sessionGroups(), id, action, name));
+    }
   }
 
   /**
@@ -1615,6 +1688,7 @@ export class SessionPanel {
       // frame: a reopened session nobody has written to yet would otherwise
       // leave nothing for the next reload to restore.
       this.postToWebview({ type: 'sessionId', sessionId, startsFresh });
+      this.publishBookmarks();
       // This tab now belongs to an EXISTING, already-named conversation.
       // Unconditionally, and before the lookup below, so a lookup that misses
       // cannot leave the door open for the next message the user sends: the
@@ -2366,6 +2440,15 @@ export class SessionPanel {
           return;
         case 'archiveSession':
           void this.setArchived(incoming.sessionId, incoming.archived);
+          return;
+        case 'groupSession':
+          void this.groupSessionById(incoming.sessionId);
+          return;
+        case 'sessionGroup':
+          void this.pressGroup(incoming.id, incoming.action);
+          return;
+        case 'setBookmark':
+          this.setBookmark(incoming.bookmark, incoming.on);
           return;
         case 'mcpStatus':
           void this.publishMcp();
@@ -3451,6 +3534,33 @@ export class SessionPanel {
         ? rememberForSession(stored, sessionId, signature)
         : forgetForSession(stored, sessionId)
     );
+  }
+
+  private bookmarks(): Bookmark[] {
+    return (
+      valueForSession<Bookmark[]>(
+        this.context.globalState.get<BySession<Bookmark[]>>(BOOKMARKS_KEY),
+        this.sessionId,
+        areBookmarks
+      ) ?? []
+    );
+  }
+
+  private publishBookmarks(): void {
+    this.postToWebview({ type: 'bookmarks', bookmarks: this.bookmarks() });
+  }
+
+  /** Every reply a session has came after its id, so a tab without one has none to bookmark. */
+  private setBookmark(bookmark: Bookmark, on: boolean): void {
+    if (this.sessionId && areBookmarks([bookmark])) {
+      const stored = this.context.globalState.get<BySession<Bookmark[]>>(BOOKMARKS_KEY);
+      const next = withBookmark(this.bookmarks(), bookmark, on);
+      void this.context.globalState.update(
+        BOOKMARKS_KEY,
+        next.length > 0 ? rememberForSession(stored, this.sessionId, next) : forgetForSession(stored, this.sessionId)
+      );
+      this.postToWebview({ type: 'bookmarks', bookmarks: next });
+    }
   }
 
   /**

@@ -12,11 +12,13 @@
 import { stillQueued } from './grouping';
 import { oneLineSummary } from './toolDisplay';
 import { runningWorkflowAgents } from './workflowProgress';
+import { callLabel } from '../callLabel';
 import type {
   AgentNode,
   ContentItem,
   LiveActivity,
   LiveMood,
+  LivePause,
   SessionView,
   WorkflowNode,
 } from '../types';
@@ -123,36 +125,23 @@ export function countDescendants(node: AgentNode): number {
 }
 
 /**
- * Two of the headings below - "Working" and "Waiting for Claude" - mean "the
- * transcript knows nothing more specific about this moment", and `liveHeading`
- * at the foot of this file replaces exactly those two and must replace nothing
- * else. Until 2026-08-29 they were exported constants (`WORKING_LABEL` and
- * `WAITING_LABEL`) for that one reason: `liveHeading` decided which moment it
- * had by comparing `activity.label` against them, and `test/reducer.test.ts` -
- * the only file that named them, grepped 2026-08-29 - hard-coded the same
- * literals a second time.
+ * What the main thread is doing, as the transcript knows it. Its job is to
+ * prove the model is still doing something rather than hung, so it reports
+ * only what is happening NOW, and never the prose already rendered above it.
  *
- * That made copy load-bearing for logic. Rewording a heading the user READS
- * would silently switch the thinking and writing overrides off, and the only
- * warning would be a unit test complaining about a string - which reads as a
- * copy change to be re-blessed rather than as behaviour that has just been
- * lost. Changed before it cost anything, which is why there is no failure
- * story here to go with it.
+ * The transcript is half of the answer: it hears of a thought or a paragraph
+ * only once a whole block is finished, and it does not know that a card is
+ * waiting or that Stop was pressed. `liveMood` below puts the halves together,
+ * and branches on `source` and `pause`, never on the words: the label is copy,
+ * and rewording it must not switch anything off (it did, until 2026-08-29).
  *
- * So every branch below now stamps `activity.source` instead (see
- * `LiveActivity` in `../types` for what the six values mean), the two
- * constants are gone, and the strings here are display text and nothing else -
- * written inline, at the one place each is produced, because there is no
- * longer anything else that has to agree with them.
+ * `turnRunning` is false once the turn's result is in and only work it left
+ * behind keeps the strip up.
  */
-
-/**
- * The running commentary shown while a turn is in flight. Its job is to prove
- * the model is still doing something rather than hung, so it reports only what
- * is happening NOW: this turn's work, subagents included, and never the prose
- * already rendered in the transcript above it.
- */
-export function describeActivity(view: SessionView, lineCount = 3, queued: readonly string[] = []): LiveActivity {
+export function describeActivity(
+  view: SessionView,
+  { lineCount = 3, queued = [], turnRunning = true }: { lineCount?: number; queued?: readonly string[]; turnRunning?: boolean } = {}
+): LiveActivity {
   // A turn starts at the user's last message, or at the line a timer drew
   // when it started one with no message (`wakeup`); anything before is
   // history. Without the second, every woken turn of a `/loop` was described
@@ -160,9 +149,9 @@ export function describeActivity(view: SessionView, lineCount = 3, queued: reado
   //
   // Not at a message still in the queue (`stillQueued`): its bubble is drawn
   // the moment it is sent, while the turn before it runs on. Started there,
-  // a send made during a Bash call turned "Running Bash" into "Waiting for
-  // Claude", with no calls counted and no lines, for as long as the call ran.
-  // Walked past rather than filtered out first, which copied the whole
+  // a send made during a Bash call turned "Running a command" into "Waiting
+  // for Claude", with no calls counted and no lines, for as long as the call
+  // ran. Walked past rather than filtered out first, which copied the whole
   // transcript on every fold to skip what can only sit at its end.
   const main = view.main;
   let turnStart = main.length - 1;
@@ -180,55 +169,63 @@ export function describeActivity(view: SessionView, lineCount = 3, queued: reado
   // made none of them.
   const activity = thisTurn.filter(isActivity);
   // A file change is a tool call like any other: it belongs in the count, and
-  // "Running Edit" is what is actually happening while one is in flight.
+  // "Editing a file" is what is actually happening while one is in flight.
   const tools = thisTurn.filter((item) => item.kind === 'tool' || item.kind === 'edit');
   // Not a command once it runs in the background, which is what `taskId` on the
-  // row says: it runs on beside the turn, often for longer, and "Running Bash"
-  // over a model that has moved on to something else is the strip naming the
-  // wrong thing. It has the pin above the composer instead. One the turn is
-  // still waiting on IS the call being made. One from before a message folded into this turn counts
-  // too - `runningBefore`.
-  const running = [...tools].reverse().find(isRunningCall) ?? runningBefore(main, turnStart);
+  // row says: it runs on beside the turn, often for longer, and "Running a
+  // command" over a model that has moved on to something else is the strip
+  // naming the wrong thing. It has the pin above the composer instead. One the
+  // turn is still waiting on IS the call being made. One from before a message
+  // folded into this turn counts too - `runningBefore`.
+  const runningNow = tools.filter(isRunningCall);
+  const before = runningNow.length === 0 ? runningBefore(main, turnStart) : undefined;
+  const running = before ? [before] : runningNow;
 
-  // A pause wins the heading outright. It is the newest thing that happened,
-  // and saying "Running Bash" through a two-minute retry is the exact
-  // impression this frame exists to correct.
+  // The newest thing that happened, when it is a pause. A line that only warns
+  // is not one: "The 7-day limit is 27% used" stops nothing.
   const newest = thisTurn[thisTurn.length - 1];
-  if (newest?.kind === 'waiting') {
-    return {
-      label: newest.label,
-      // A line the CLI is working on rather than waiting out - a compaction in
-      // progress - is the one pause the mascot squints for. Its failure
-      // replaces it under the same key and is not busy.
-      source: newest.busy ? 'compacting' : 'waiting',
-      toolCount: tools.length,
-      ...recentLines(activity, lineCount),
-    };
-  }
+  const pause: LivePause | undefined =
+    newest?.kind === 'waiting' && (newest.busy || newest.pause)
+      ? {
+          id: newest.id,
+          label: newest.label,
+          ...(newest.busy ? { busy: true as const } : {}),
+          ...(newest.retryMs ? { retryMs: newest.retryMs } : {}),
+        }
+      : undefined;
 
   // `source` moves with `label` on every arm, and is what anything downstream
-  // is meant to branch on. The label is what the user reads; the source is what
-  // the code reads, and keeping the two apart is why the pair is set together
-  // here rather than recovered by comparing strings later.
-  let label: string = 'Waiting for Claude';
+  // is meant to branch on.
+  let label = WAITING;
   let source: LiveActivity['source'] = 'idle';
-  if (running) {
-    label = `Running ${running.name}`;
+  // What the turn cannot go on without. A subagent in the background is not
+  // that: Claude works on beside it, and until 2026-12-29 the strip said
+  // "Running 3 subagents" over a session that was thinking, writing or
+  // editing - what the pin above it already says, in place of what nothing
+  // else does. Once the turn is over the subagents are all there is to wait for.
+  const awaited = turnRunning
+    ? view.agents.filter((agent) => agent.status === 'running' && agent.movable).length
+    : live.active
+      ? Math.max(1, live.count)
+      : 0;
+  if (running.length > 0) {
+    label = callLabel(running.map((item) => item.name));
     source = 'tool';
-  } else if (live.count > 0) {
-    label = live.count === 1 ? 'Running subagent' : `Running ${live.count} subagents`;
+  } else if (awaited > 0) {
+    // No number: the pin above says how many, counts more kinds of them than
+    // this can, and two figures for one thing have disagreed on screen before.
+    label = awaited === 1 ? 'Waiting for a subagent' : 'Waiting for subagents';
     source = 'subagent';
   } else if (activity.length > 0 && activity[activity.length - 1].kind === 'thinking') {
     label = 'Thinking';
     source = 'thinking';
-  } else if (activity.length > 0) {
-    label = 'Working';
-    source = 'busy';
   }
 
   return {
     label,
     source,
+    ...(pause ? { pause } : {}),
+    running: running.map((item) => item.id),
     toolCount: tools.length,
     ...recentLines(activity, lineCount),
   };
@@ -309,93 +306,101 @@ function recentLines(activity: ActivityItem[], lineCount: number): Pick<LiveActi
   return { lines: recent.map((entry) => entry.line), lineIds: recent.map((entry) => entry.id) };
 }
 
+/** What a card on screen is waiting for, by the card. */
+export type Asking = 'permission' | 'plan' | 'answer';
+
+/** What the panel knows about this moment and the transcript does not. */
+export type LiveNow = {
+  /**
+   * Whether each live buffer has a word in it. A boolean and not the text:
+   * taking the strings meant a subscription to every revealed character, and a
+   * scan of the whole answer for each one, to ask only this.
+   */
+  thinking?: boolean;
+  reply?: boolean;
+  /** The heading of a tool call the model is writing right now (`session/toolDraft.ts`). */
+  drafting?: string;
+  /** A card is up, and nothing behind it moves until the reader answers. */
+  asking?: Asking;
+  /** Stop was pressed and the CLI has not said it has stopped. */
+  stopping?: boolean;
+  /** The pause drawn last is over: a new request is going (`nextPauseOver`). */
+  pauseOver?: boolean;
+};
+
+const WAITING = 'Waiting for Claude';
+
+const ASKING: Record<Asking, string> = {
+  permission: 'Waiting for your permission',
+  plan: 'Waiting for you to approve the plan',
+  answer: 'Waiting for your answer',
+};
+
 /**
- * What kind of moment this is, once the two live text buffers are taken into
- * account - and the ONE place that order is written. The mascot pulls this
- * face, and `liveHeading` below only words it, so the two cannot disagree.
+ * What kind of moment this is - and the ONE place that order is written. The
+ * mascot pulls this face, and `liveHeading` below only words it, so the two
+ * cannot disagree.
  *
- * The buffers are the fastest thing the panel has. A thought and a paragraph both
- * reach the transcript only when their assistant message is COMPLETE, so
- * between the first token and that message `describeActivity` above has
- * nothing to go on and falls through to one of its two non-specific arms:
- * `source: 'busy'` when the turn has already done something, `source: 'idle'`
- * when it has not. Filling that gap is what these are for, and it is the ONLY
- * gap they may fill: a tool that is really running, a pause the CLI is really
- * taking and a subagent that is really working all outrank a paragraph the
- * reader can already watch arriving in the transcript below.
+ * What the reader has to act on, or has just done, comes first: "Running a
+ * command" over a command that is waiting for permission to run was untrue
+ * until 2026-12-29, and the one moment the panel needs its reader looked like
+ * every other. Then a pause the CLI is taking, until its next request says the
+ * pause is over. A compaction is taken off the transcript by its own end.
  *
- * That guard is not theoretical. Neither buffer is cleared by a tool call -
- * `liveThinking` survives until the reply starts or the turn does - so a
- * thought had immediately before a tool call was still in the buffer for as
- * long as that call ran, and it used to win outright. A minute of Bash under
- * a heading reading "Thinking" is the exact impression this strip exists to
- * correct.
- *
- * Takes two booleans rather than the two buffers. It only ever asked whether
- * each had a non-space character in it, and taking the strings meant the
- * caller had to hold the whole answer to ask - which is a subscription to
- * every revealed character, plus a scan of the answer per character.
- *
- * `busy` is "Working" - something was done this turn and nothing is in
- * flight, usually the model composing its next call - and `idle` is the wait
- * for the first word. Each has a face of its own; the names differ from the
- * sources only because `busy` reads badly as a face.
- *
- * `drafting` is the heading of a tool call the model is writing right now
- * (`session/toolDraft.ts`), and it outranks everything but a pause. Not a
- * buffer in the sense above: it is let go the moment the call is complete, so
- * it cannot linger into the work after it the way a thought does. A long Write
- * used to read "Thinking" for its whole minute - the thought before it was
- * still in the buffer, and nothing in the transcript said otherwise.
+ * Then the call being written, which is newer than anything finished; then a
+ * call that is running and a subagent the turn is held by. A thought still in
+ * the buffer is older than both. The two buffers fill the gap that is left:
+ * a thought and a paragraph reach the transcript only once they are whole.
  */
-export function liveMood(
-  activity: LiveActivity,
-  thinkingSaid: boolean,
-  replySaid: boolean,
-  drafting = ''
-): LiveMood {
-  if (drafting && !pausing(activity)) {
+export function liveMood(activity: LiveActivity, now: LiveNow = {}): LiveMood {
+  if (now.stopping) {
+    return 'stopping';
+  }
+  if (now.asking) {
+    return 'asking';
+  }
+  if (activity.pause?.busy) {
+    return 'compacting';
+  }
+  if (activity.pause && !now.pauseOver) {
+    return 'waiting';
+  }
+  if (now.drafting) {
     return 'writing';
   }
-  // The discriminant rather than the label. Asking `activity.source` what kind
-  // of moment this is means a reworded heading stays a reworded heading, where
-  // comparing the label made every one of these strings part of the logic.
-  if (activity.source !== 'busy' && activity.source !== 'idle') {
+  if (activity.source === 'tool' || activity.source === 'subagent') {
     return activity.source;
   }
-  if (thinkingSaid) {
+  if (now.thinking) {
     return 'thinking';
   }
-  // The one state the transcript can never report while it is happening: the
-  // reply is not an item until it is finished, so without this the strip said
-  // "Working" - or, on a turn that answered without touching a tool, "Waiting
-  // for Claude" - over a paragraph visibly being written.
-  if (replySaid) {
+  // Over a finished thought as well: the thought is the newest ITEM until the
+  // reply after it is whole, so the strip said "Thinking" over a paragraph
+  // being written.
+  if (now.reply) {
     return 'writing';
   }
-  return activity.source === 'busy' ? 'working' : 'idle';
+  return activity.source;
 }
 
-/**
- * The heading: the turn's own label, unless `liveMood` says a buffer is
- * filling a gap the transcript cannot describe yet. A source that is itself
- * a thought already carries "Thinking" as its label, so the two buffer moods
- * are the only ones with words of their own here.
- */
-export function liveHeading(
-  activity: LiveActivity,
-  thinkingSaid: boolean,
-  replySaid: boolean,
-  drafting = ''
-): string {
-  const mood = liveMood(activity, thinkingSaid, replySaid, drafting);
-  if (mood === 'writing' && drafting) {
-    return drafting;
+/** The heading for that moment. */
+export function liveHeading(activity: LiveActivity, now: LiveNow = {}): string {
+  const mood = liveMood(activity, now);
+  switch (mood) {
+    case 'stopping':
+      return 'Stopping';
+    case 'asking':
+      return ASKING[now.asking!];
+    case 'waiting':
+    case 'compacting':
+      return activity.pause!.label;
+    case 'writing':
+      return now.drafting || 'Writing';
+    case 'thinking':
+      return 'Thinking';
+    case 'idle':
+      return WAITING;
+    default:
+      return activity.label;
   }
-  return mood === 'thinking' ? 'Thinking' : mood === 'writing' ? 'Writing' : activity.label;
-}
-
-/** A pause the CLI is taking - the one thing newer than a call being written. */
-function pausing(activity: LiveActivity): boolean {
-  return activity.source === 'waiting' || activity.source === 'compacting';
 }

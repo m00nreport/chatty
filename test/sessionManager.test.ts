@@ -27,7 +27,7 @@ vi.mock('../src/claudeBinary', async (importOriginal) => {
   return { ...actual, resolveClaudeExecutable: () => resolveClaudeExecutableMock() };
 });
 
-import { SessionManager } from '../src/sessionManager';
+import { NO_AUTO_MESSAGE, SessionManager } from '../src/sessionManager';
 import type { SendUuid } from '../src/sessionState';
 import { AsyncMessageQueue } from '../src/asyncMessageQueue';
 import { MISSING_CLAUDE_MESSAGE } from '../src/claudeBinary';
@@ -212,7 +212,7 @@ describe('SessionManager', () => {
       expect(allowed).not.toContain(dangerous);
     }
     expect(callArgs.options.cwd).toBe('/tmp/project');
-    expect(callArgs.options.permissionMode).toBe('acceptEdits');
+    expect(callArgs.options.permissionMode).toBe('auto');
     // The SDK's typings call this flag a requirement of bypassPermissions.
     // `scripts/probe-bypass.mjs` measured 2026-08-24 that a session STARTED in
     // bypass runs either way, and this asserted the flag stayed off on the
@@ -540,13 +540,13 @@ describe('SessionManager settings', () => {
     queryMock.mockReset();
   });
 
-  it('defaults to the safe permission mode and no explicit model', () => {
+  it('defaults to auto mode and no explicit model', () => {
     queryMock.mockReturnValue(makeFakeQuery([]));
     const manager = new SessionManager();
     manager.start('hi', '/tmp');
 
     const options = queryMock.mock.calls[0][0].options;
-    expect(options.permissionMode).toBe('acceptEdits');
+    expect(options.permissionMode).toBe('auto');
     expect(options).not.toHaveProperty('model');
     expect(manager.getSettings()).toEqual({
       model: 'default',
@@ -556,8 +556,8 @@ describe('SessionManager settings', () => {
       // than a guess at one of theirs.
       outputStyle: 'default',
       effort: 'high',
-      // Asking, not refusing silently: 'dontAsk' would make the dialog dead code.
-      permissionMode: 'acceptEdits',
+      // What Claude Code itself starts in. Not 'dontAsk', which refuses in silence.
+      permissionMode: 'auto',
       sendMode: 'steer',
       // Auto: the CLI compacts where it would on its own, and an earlier
       // window is a trade only the user can weigh.
@@ -1514,8 +1514,8 @@ describe('asking before a tool runs', () => {
     const { options } = queryMock.mock.calls[0][0] as {
       options: { permissionMode: string; settings: { permissions: { allow: string[] } } };
     };
-    // 'dontAsk' refuses without asking, which would make the dialog dead code.
-    expect(options.permissionMode).toBe('acceptEdits');
+    // 'dontAsk' refuses without asking, and 'bypassPermissions' never asks.
+    expect(options.permissionMode).toBe('auto');
     // Read-only tools stay pre-approved: a prompt for every Grep is how the
     // prompt stops being read.
     expect(options.settings.permissions.allow).toContainEqual(
@@ -2193,10 +2193,229 @@ describe('Remote Control, hosted by the CLI', () => {
     const stream = streaming();
     queryMock.mockReturnValue(stream.fake);
     const manager = new SessionManager();
+    manager.applySettings({ permissionMode: 'acceptEdits' });
     manager.start('hi', '/tmp');
     await manager.setRemote(true, 'Fix the upload spike');
     return { manager, ...stream };
   }
+
+  // `scripts/probe-auto-mode-start.mjs`, 2026-12-29: where auto mode is not to
+  // be had a session asked for it reports `default`, the CLI's strictest mode.
+  describe('a session that is not given auto mode', () => {
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+    async function autoSession(remote = false) {
+      const stream = streaming();
+      queryMock.mockReturnValue(stream.fake);
+      const manager = new SessionManager();
+      manager.start('hi', '/tmp');
+      if (remote) {
+        await manager.setRemote(true, 'Fix the upload spike');
+      }
+      const refused = vi.fn();
+      manager.on('settingRefused', refused);
+      return { manager, refused, ...stream };
+    }
+    const unavailable = new Error('Cannot set permission mode to auto: auto mode unavailable for this model');
+    const init = (permissionMode: string) => ({ type: 'system', subtype: 'init', permissionMode });
+
+    it.each([
+      ['refuses it', () => Promise.reject(unavailable)],
+      ['answers with its own mode', () => Promise.resolve({ mode: 'default' })],
+    ])('asks for commands when the CLI %s, shows that, and says nothing', async (_, answer) => {
+      const { manager, fake, push, refused } = await autoSession();
+      fake.setPermissionMode.mockImplementation((mode: string) => (mode === 'auto' ? answer() : Promise.resolve({ mode })));
+      push(init('default'));
+
+      await vi.waitFor(() => expect(manager.getSettings().permissionMode).toBe('acceptEdits'));
+      expect(fake.setPermissionMode.mock.calls.map(([mode]: [string]) => mode)).toEqual(['auto', 'acceptEdits']);
+      expect(refused).not.toHaveBeenCalled();
+      // The next session tries again: it may be on another model.
+      expect(manager.getRememberedSettings().permissionMode).toBe('auto');
+      // And this one is not asked over and over.
+      push(init('default'), init('acceptEdits'));
+      await settled();
+      expect(fake.setPermissionMode).toHaveBeenCalledTimes(2);
+    });
+
+    it('is put back into it when it can be, as after a plan was agreed', async () => {
+      const { manager, fake, push } = await autoSession();
+      fake.setPermissionMode.mockResolvedValue({ mode: 'auto' });
+      push(init('auto'), { type: 'system', subtype: 'status', status: null, permissionMode: 'default' });
+
+      await vi.waitFor(() => expect(fake.setPermissionMode).toHaveBeenCalledWith('auto'));
+      await settled();
+      expect(fake.setPermissionMode).toHaveBeenCalledTimes(1);
+      expect(manager.getSettings().permissionMode).toBe('auto');
+    });
+
+    // Found by the security review of 581ddd7: turning Remote off put the
+    // session back into auto on its next frame.
+    it('is left where the phone put it, also once Remote is off again', async () => {
+      const { manager, fake, push } = await autoSession(true);
+      push(init('auto'), init('default'));
+      await vi.waitFor(() => expect(manager.getSettings().permissionMode).toBe('acceptEdits'));
+      await manager.setRemote(false);
+      push(init('default'));
+      await settled();
+      expect(fake.setPermissionMode).not.toHaveBeenCalled();
+      expect(manager.getRememberedSettings().permissionMode).toBe('auto');
+
+      fake.setPermissionMode.mockResolvedValue({ mode: 'auto' });
+      manager.setPermissionMode('auto');
+      expect(fake.setPermissionMode).toHaveBeenCalledWith('auto');
+    });
+
+    // Found by the review of 0.8.21: nothing had said a mode yet, so this was
+    // read as "auto was not given" and asked for again.
+    it('is left where the phone put it before the first message', async () => {
+      const { manager, fake, push } = await autoSession(true);
+      push(init('default'), init('default'));
+      await vi.waitFor(() => expect(manager.getSettings().permissionMode).toBe('acceptEdits'));
+      await settled();
+      expect(fake.setPermissionMode).not.toHaveBeenCalled();
+      expect(manager.getRememberedSettings().permissionMode).toBe('auto');
+    });
+
+    it('goes back to the phone’s Manual when "Allow everything" from there is undone', async () => {
+      const { manager, fake, push, refused } = await autoSession(true);
+      fake.setPermissionMode.mockImplementation((mode: string) => Promise.resolve({ mode }));
+      push(init('auto'), init('default'), init('bypassPermissions'));
+      await vi.waitFor(() => expect(refused).toHaveBeenCalledTimes(1));
+      expect(fake.setPermissionMode.mock.calls).toEqual([['default']]);
+      push(init('default'));
+      await settled();
+      expect(fake.setPermissionMode).toHaveBeenCalledTimes(1);
+      expect(manager.getSettings().permissionMode).toBe('acceptEdits');
+    });
+
+    it('knows auto from the answer to a switch too, before any frame says so', async () => {
+      const { manager, fake, push } = await autoSession(true);
+      fake.setPermissionMode.mockImplementation((mode: string) => Promise.resolve({ mode }));
+      manager.setPermissionMode('dontAsk');
+      manager.setPermissionMode('auto');
+      await settled();
+      fake.setPermissionMode.mockClear();
+      push(init('default'));
+      await settled();
+      expect(fake.setPermissionMode).not.toHaveBeenCalled();
+      expect(manager.getSettings().permissionMode).toBe('acceptEdits');
+    });
+
+    it('is told so when Auto was picked by hand, and stays in the mode it was in', async () => {
+      const { manager, fake, refused } = await autoSession();
+      fake.setPermissionMode.mockImplementation((mode: string) => (mode === 'auto' ? Promise.reject(unavailable) : Promise.resolve({ mode })));
+      manager.setPermissionMode('acceptEdits');
+      manager.setPermissionMode('auto');
+
+      await vi.waitFor(() => expect(refused).toHaveBeenCalledTimes(1));
+      expect(refused.mock.calls[0][0].message).toBe(NO_AUTO_MESSAGE);
+      expect(manager.getSettings().permissionMode).toBe('acceptEdits');
+    });
+  });
+
+  // Measured 2026-12-29: agreed, a plan leaves the CLI in its own `default`,
+  // and "Allow everything" asked about every command from there on.
+  describe('after a plan was agreed', () => {
+    const inManual = { type: 'system', subtype: 'status', status: null, permissionMode: 'default' };
+    async function planned(permissionMode: 'acceptEdits' | 'dontAsk' | 'auto' | 'bypassPermissions') {
+      const { fake, push } = streaming();
+      queryMock.mockReturnValue(fake);
+      fake.setPermissionMode.mockImplementation((mode: string) => Promise.resolve({ mode }));
+      const manager = new SessionManager();
+      manager.applySettings({ permissionMode, planFirst: true });
+      const proposed = new Promise<{ requestId: string }>((resolve) => manager.on('planProposal', resolve as never));
+      manager.start('hi', '/tmp');
+      const { options } = queryMock.mock.calls[queryMock.mock.calls.length - 1][0];
+      void options.canUseTool('ExitPlanMode', { plan: 'Do it.' }, { signal: new AbortController().signal, toolUseID: 'p', requestId: 'p' });
+      manager.resolvePlanProposal((await proposed).requestId, true);
+      return { manager, fake, push };
+    }
+
+    it.each(['acceptEdits', 'dontAsk', 'auto', 'bypassPermissions'] as const)('is put back into %s', async (mode) => {
+      const { manager, fake, push } = await planned(mode);
+      push(inManual);
+      await vi.waitFor(() => expect(fake.setPermissionMode).toHaveBeenCalledWith(mode));
+      expect(manager.getSettings()).toMatchObject({ permissionMode: mode, planFirst: false });
+    });
+
+    // The same report later on is the phone's choice of Manual, the narrower mode.
+    it('is put back once, and not whenever that mode is seen', async () => {
+      const { fake, push } = await planned('bypassPermissions');
+      push(inManual);
+      await vi.waitFor(() => expect(fake.setPermissionMode).toHaveBeenCalledTimes(1));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      push(inManual);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(fake.setPermissionMode).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Found by the security review of 968a409: Claude can enter plan mode by
+  // itself, and agreeing that plan gave back a wider mode than the phone chose.
+  it.each(['acceptEdits', 'bypassPermissions'] as const)('keeps the phone’s Manual over %s, through a plan too, until a mode is picked here', async (mode) => {
+    const { manager, fake, push } = await remoteSession();
+    fake.setPermissionMode.mockImplementation((asked: string) => Promise.resolve({ mode: asked }));
+    manager.setPermissionMode(mode);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    fake.setPermissionMode.mockClear();
+    const init = (permissionMode: string) => ({ type: 'system', subtype: 'init', permissionMode });
+    push(init(mode), init('default'));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(manager.getSettings().permissionMode).toBe('acceptEdits');
+
+    push(init('plan'));
+    const proposed = new Promise<{ requestId: string }>((resolve) => manager.on('planProposal', resolve as never));
+    const { options } = queryMock.mock.calls[queryMock.mock.calls.length - 1][0];
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    void options.canUseTool('ExitPlanMode', { plan: 'Do it.' }, { signal: new AbortController().signal, toolUseID: 'p', requestId: 'p' });
+    manager.resolvePlanProposal((await proposed).requestId, true);
+    push(init('default'));
+    await manager.setRemote(false);
+    push(init('default'));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fake.setPermissionMode).not.toHaveBeenCalled();
+
+    // The one the menu already shows counts as a pick as well.
+    manager.setPermissionMode('acceptEdits');
+    expect(fake.setPermissionMode).toHaveBeenCalledWith('acceptEdits');
+  });
+
+  // And of c0e8340: the same choice made while Plan was on was not kept at all.
+  it.each(['acceptEdits', 'auto', 'bypassPermissions'] as const)('keeps the phone’s Manual chosen under a plan over %s', async (mode) => {
+    const { manager, fake, push } = await remoteSession();
+    fake.setPermissionMode.mockImplementation((asked: string) => Promise.resolve({ mode: asked }));
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+    manager.applySettings({ permissionMode: mode, planFirst: true });
+    await settle();
+    fake.setPermissionMode.mockClear();
+    const init = (permissionMode: string) => ({ type: 'system', subtype: 'init', permissionMode });
+    push(init('plan'), init('default'), init('default'));
+    await settle();
+    expect(manager.getSettings()).toMatchObject({ permissionMode: 'acceptEdits', planFirst: false });
+    expect(manager.getRememberedSettings()).toMatchObject({ permissionMode: mode, planFirst: false });
+
+    // A plan of Claude's own, agreed here, does not widen it either.
+    push(init('plan'));
+    const proposed = new Promise<{ requestId: string }>((resolve) => manager.on('planProposal', resolve as never));
+    const { options } = queryMock.mock.calls[queryMock.mock.calls.length - 1][0];
+    await settle();
+    void options.canUseTool('ExitPlanMode', { plan: 'Do it.' }, { signal: new AbortController().signal, toolUseID: 'p', requestId: 'p' });
+    manager.resolvePlanProposal((await proposed).requestId, true);
+    push(init('default'));
+    await settle();
+    expect(fake.setPermissionMode).not.toHaveBeenCalled();
+  });
+
+  it('is left in the plan while there is one', async () => {
+    const { fake, push } = streaming();
+    queryMock.mockReturnValue(fake);
+    const manager = new SessionManager();
+    manager.applySettings({ planFirst: true });
+    manager.start('hi', '/tmp');
+    push({ type: 'system', subtype: 'status', status: null, permissionMode: 'default' });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fake.setPermissionMode).not.toHaveBeenCalled();
+  });
 
   it('follows a mode chosen on the phone, and says so', async () => {
     const { manager, push } = await remoteSession();
@@ -2439,7 +2658,7 @@ describe('Remote Control, hosted by the CLI', () => {
     const { fake, push, end } = streaming();
     queryMock.mockReturnValue(fake);
     const manager = new SessionManager();
-    manager.applySettings({ planFirst: true });
+    manager.applySettings({ planFirst: true, permissionMode: 'acceptEdits' });
     const ended = new Promise<void>((resolve) => manager.on('ended', resolve));
     manager.start('hi', '/tmp');
     push({ type: 'system', subtype: 'init', permissionMode: 'dontAsk' });

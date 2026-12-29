@@ -202,14 +202,14 @@ export function webResultLine(web: WebResult): string {
     if (web.seconds !== undefined) {
       parts.push(formatSeconds(web.seconds));
     }
-    return parts.join(' - ');
+    return parts.join(' · ');
   }
   const found =
     web.sources.length === 0
       ? 'no sources'
       : plural(web.sources.length, 'source');
   // The search count only earns its place when it is not the obvious one.
-  return web.searches && web.searches > 1 ? `${found} - ${web.searches} searches` : found;
+  return web.searches && web.searches > 1 ? `${found} · ${web.searches} searches` : found;
 }
 
 /**

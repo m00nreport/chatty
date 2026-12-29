@@ -29,7 +29,7 @@ describe('what a workflow agent row says once it finishes', () => {
         resultPreview: TRUNCATED_JSON,
       })
     );
-    expect(line.meta).toBe('done - claude-opus-5 - 82k tokens - 2m 32s');
+    expect(line.meta).toBe('done · claude-opus-5 · 82k tokens · 2m 32s');
     // The row is one line with an ellipsis at 60% width. A JSON dump in it is
     // unreadable and pushes out everything that is not.
     expect(line.meta).not.toContain('{');
@@ -80,7 +80,7 @@ describe('what a workflow agent row says once it finishes', () => {
     const running = agent({ state: 'progress', startedAt: 1_000_000, tokens: 66_000 });
     expect(workflowAgentLine(running, undefined, 1_065_000).columns.time).toBe('1m 5s');
     expect(workflowAgentLine(running, undefined, 1_065_000).meta).toBe(
-      'running - 66k tokens - 1m 5s'
+      'running · 66k tokens · 1m 5s'
     );
   });
 
@@ -126,7 +126,7 @@ describe('the row as columns', () => {
     );
     expect(line.columns).toEqual({ model: 'claude-opus-5', tokens: '82k tokens', time: '2m 32s' });
     // `meta` is unchanged for anything that still wants one line.
-    expect(line.meta).toBe('done - claude-opus-5 - 82k tokens - 2m 32s');
+    expect(line.meta).toBe('done · claude-opus-5 · 82k tokens · 2m 32s');
   });
 
   it('leaves a cell EMPTY rather than absent while an agent is still running', () => {

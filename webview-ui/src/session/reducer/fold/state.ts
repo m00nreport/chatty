@@ -388,6 +388,15 @@ export function applyWritePatch(state: FoldState, toolUseId: string, patch: Writ
   state.touched.buckets.add(row.key);
 }
 
+/** Why a file change did not happen, on the row that shows what it would have been. */
+export function noteFailedEdit(state: FoldState, toolUseId: string, error: string | undefined): void {
+  const row = error ? findRow(state, toolUseId, 'edit') : undefined;
+  if (row) {
+    row.item.error = error;
+    state.touched.buckets.add(row.key);
+  }
+}
+
 export function settle(
   state: FoldState,
   toolUseId: string,

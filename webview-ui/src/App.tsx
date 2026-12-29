@@ -1,12 +1,15 @@
 import './main.css';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { getVsCodeApi } from './vscodeApi';
 import { TOGGLES } from '../../src/types';
 import { isAuthFailure } from '../../src/authFailure';
 import { nextScrollState } from './scrolling';
 import type { ScrollPosition, ScrollState } from './scrolling';
 import { holdOpened, isOpening, openingRow, type OpenedRow } from './openedRow';
+import { useLingering } from './useLingering';
+import { reducedMotion } from './reducedMotion';
 import { useStreamBuffer } from './useStreamBuffer';
+import type { BookmarkPlace } from './session/bookmarkPlace';
 import { EMPTY_WINDOW, nextWindow, windowGeneration, revealEarlier } from './session/transcriptWindow';
 import { IDLE_CLOCK, clockFromHistory, idleCompactionAt, idleNow, nextIdleClock, stillWarm } from './session/idleCompaction';
 import { batched } from './session/batch';
@@ -26,7 +29,8 @@ import {
   trimForMemory,
 } from './session/reducer';
 import type { RawMessage } from './session/types';
-import type { TextItem } from './session/reducer';
+import type { Asking, TextItem } from './session/reducer';
+import { nextPauseOver } from './session/waiting';
 import { replacesLiveReply, replacesLiveThought } from './session/liveReply';
 import { revealLimit } from './session/revealLimit';
 import { createDraftStore, finishedCalls } from './session/toolDraft';
@@ -40,6 +44,7 @@ import { withArrival } from './session/arrival';
 import { ShellTaskContext, createTaskOutputStore, liveShells } from './session/taskOutput';
 import { FilePreviewContext, createFilePreviewStore } from './session/filePreviews';
 import { isMcpCommand } from './session/mcpCommand';
+import { BookmarkList, BookmarksContext, type BookmarkActions } from './components/Bookmarks';
 import { McpContext } from './components/McpCard';
 import type { McpAction } from '../../src/types';
 import { WorkflowAgentContext, createWorkflowAgentStore } from './session/workflowAgentWork';
@@ -109,6 +114,7 @@ import { ComposerPlace } from './components/Composer/ComposerPlace';
 import { PermissionPrompt } from './components/PermissionPrompt';
 import { TooltipHost } from './components/Tooltip';
 import { SessionHistory } from './components/SessionHistory';
+import { Welcome } from './components/Welcome';
 import { PathContext } from './components/Markdown';
 
 /**
@@ -170,7 +176,12 @@ const OUR_MEMORY_ROW = 'companion_auto_memory';
  * is held, and the turn it lets go on fills the room.
  */
 const PINNED_TOGGLES =
-  '.live-head, .plan > summary, .live-agents > summary, .banner-dismiss, .radio-strip, .pick-popup';
+  '.live-head, .plan > summary, .live-agents > summary, .banner-dismiss, .banner-close, .radio-strip, .pick-popup';
+
+/** Whether what is in the transcript's place is the opening screen, or a tab being reopened. */
+function onOpeningScreen(stream: Element): boolean {
+  return stream.querySelector(':scope > .stream-content > .empty') !== null;
+}
 
 export function App() {
   /** Read once, before anything that seeds itself from it. */
@@ -310,6 +321,8 @@ export function App() {
     commands,
     sessions,
     archivedSessions,
+    sessionGroups,
+    bookmarks,
     mcp,
     mcpWorking,
     mcpPressError,
@@ -570,6 +583,10 @@ export function App() {
    * after the render that set the timer.
    */
   const [idleClock, setIdleClock] = useState(IDLE_CLOCK);
+  /** The pause drawn last is over - see `nextPauseOver`. */
+  const [pauseOver, setPauseOver] = useState(false);
+  /** Stop was pressed and the CLI has not answered it yet. */
+  const [stopping, setStopping] = useState(false);
   const idleFacts = useRef<IdleFacts | undefined>(undefined);
   useEffect(() => {
     const at = idleClock.at;
@@ -654,6 +671,9 @@ export function App() {
         // A no-op for anything else - `nextLiveTokens` returns the same
         // reference, so this never causes an extra render on its own.
         setLiveTokens((previous) => nextLiveTokens(previous, message));
+        // Here for the same reason: the event that ends a pause is a stream
+        // event. Both are no-ops for nearly every frame.
+        setPauseOver((over) => nextPauseOver(over, message));
         // Token-level events are frequent and disposable: they drive the live
         // strip only, and are deliberately kept out of the transcript array so
         // the fold does not re-run on every token.
@@ -780,7 +800,10 @@ export function App() {
           }
           liveReply.reset();
         }
-        if (replacesLiveThought(message)) {
+        // Or a call: the thought before it has had its say, and left in the
+        // buffer it came back as "Thinking" over every wait until the reply.
+        // Nothing on screen goes with it - the strip is about the call now.
+        if (replacesLiveThought(message) || finishedCalls(message).length > 0) {
           liveThinking.reset();
           thinkingSaid.current = false;
         }
@@ -827,6 +850,9 @@ export function App() {
         // was orphaned rather than delayed, and it is already read for the
         // spinner. A badge outliving it would claim a message is waiting for a
         // turn that will never come.
+        // A turn is still coming when a send survived, and it is not the one
+        // that was stopped.
+        setStopping(false);
         if (!incoming.queuedSurvives) {
           setQueuedSends(cleared);
           // Nothing of ours survived, so the aborted turn's result is the last
@@ -1127,7 +1153,31 @@ export function App() {
    * every render paid for it again - and while a turn is thinking, renders
    * arrive as fast as the text does.
    */
-  const activity = useMemo(() => describeActivity(view, undefined, queuedSends), [view, queuedSends]);
+  const activity = useMemo(
+    () => describeActivity(view, { queued: queuedSends, turnRunning: busy }),
+    [view, queuedSends, busy]
+  );
+  // The card the turn is held by. One word for the strip and one for Stop:
+  // neither knows it from the transcript.
+  const asking: Asking | undefined =
+    asks.length > 0
+      ? 'permission'
+      : proposals.length > 0
+        ? 'plan'
+        : questions.length + elicitations.length > 0
+          ? 'answer'
+          : undefined;
+  // Stop has taken effect once nothing is running, however that came about.
+  useEffect(() => {
+    if (!busy) {
+      setStopping(false);
+    }
+  }, [busy]);
+  /** The first card waiting, wherever it stands: above the input or in the transcript. */
+  const showAsk = () => {
+    // Its top: a card can be taller than the tab, and the question is up there.
+    document.querySelector('.ask')?.scrollIntoView({ block: 'start' });
+  };
 
   /**
    * What a changed-file row needs. Memoised because it is a context value:
@@ -1282,6 +1332,14 @@ export function App() {
     markSlackNow.current = mark;
     resetSlackNow.current = () => resetSlack(state, spacer);
     const follow = () => {
+      // The opening screen is read from its top, and there is nothing in it to
+      // follow. Taller than a small tab, it was opened at its end, and leaving
+      // it read as the reader scrolling up: the conversation that took its
+      // place stood at its first line with the answer out of sight.
+      if (onOpeningScreen(stream)) {
+        scroll.current = { following: true, lastTop: 0 };
+        return;
+      }
       const row = openedRow.current;
       if (isOpening(row, performance.now())) {
         holdOpened(row, stream, content, state, spacer);
@@ -1527,6 +1585,7 @@ export function App() {
       // the round trip is the CLI's control response, measured in
       // milliseconds.
       droppedTurn.current = true;
+      setStopping(true);
     }
     for (const agent of working.agents) {
       if (agent.taskId) {
@@ -1663,6 +1722,43 @@ export function App() {
     }
   }, [shown.start]);
 
+  const bookmarkActions = useMemo<BookmarkActions>(
+    () => ({
+      saved: new Set(bookmarks.map(({ key }) => key)),
+      set: (bookmark, on) => vscodeApi.current.postMessage({ type: 'setBookmark', bookmark, on }),
+    }),
+    [bookmarks]
+  );
+  /*
+   * To a bookmarked reply, which may be too far up to be in the DOM. Mounted
+   * first then, in the render this asks for, and scrolled to by the effect of
+   * the same commit. Following ends with it, or the window would drop the
+   * blocks it has just mounted.
+   */
+  const [jump, setJump] = useState<{ selector: string }>();
+  const jumpTo = ({ block, selector }: BookmarkPlace) => {
+    scroll.current = { ...scroll.current, following: false };
+    setFollowing(false);
+    if (block < shown.start) {
+      mountedBefore.current = new Set(streamRef.current?.querySelector('.stream-content')?.children ?? []);
+      setMounted({ ...shown, start: Math.max(0, block - 1) });
+    }
+    setJump({ selector });
+  };
+  useLayoutEffect(() => {
+    const reply = jump && streamRef.current?.querySelector(jump.selector);
+    if (!reply) {
+      return;
+    }
+    reply.scrollIntoView({ block: 'start' });
+    reply.setAttribute('data-found', '');
+    const seen = setTimeout(() => reply.removeAttribute('data-found'), 1200);
+    return () => {
+      clearTimeout(seen);
+      reply.removeAttribute('data-found');
+    };
+  }, [jump]);
+
   const signInButton = (
     <button
       type="button"
@@ -1676,6 +1772,64 @@ export function App() {
       {signingIn ? 'Finish in the terminal...' : 'Sign in'}
     </button>
   );
+
+  /**
+   * What stands over the input about the session itself: at most one of the
+   * two. Built here rather than in the markup so one that goes can be drawn a
+   * moment longer, with what it said (`useLingering`).
+   */
+  const banners: { id: 'error' | 'notice'; body: ReactNode }[] = [];
+  if (error) {
+    banners.push({
+      id: 'error',
+      body: (
+        <>
+          <span className="banner-text">{error}</span>
+          <div className="banner-actions">
+            {/* Not under the opening screen's own: one button, one place. */}
+            {errorNeedsSignIn && !(isEmpty && needsSignIn) && signInButton}
+            {claudeMissing && !isEmpty && <InstallButton />}
+          </div>
+          {/* It used to stay until the next message, whatever it said. */}
+          <button
+            type="button"
+            className="banner-close"
+            aria-label="Dismiss"
+            data-tooltip="Dismiss"
+            onClick={() => dispatch({ kind: 'errorDismissed' })}
+          >
+            ×
+          </button>
+        </>
+      ),
+    });
+  } else if (signInEnding) {
+    // Stands aside for a real failure rather than sitting under it: a refused
+    // sign-in raises the banner above with a Sign in button of its own, and
+    // two of them would both say they are waiting.
+    banners.push({
+      id: 'notice',
+      body: (
+        <>
+          <span className="banner-text">{signInEnding.text}</span>
+          <div className="banner-actions">
+            {signInButton}
+            <button
+              type="button"
+              className="banner-dismiss"
+              onClick={() => {
+                dispatch({ kind: 'signInEndingDismissed' });
+                vscodeApi.current.postMessage({ type: 'dismissSignInEnding', endsAt: signInEnding.endsAt });
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+        </>
+      ),
+    });
+  }
+  const shownBanners = useLingering(banners, (banner) => banner.id);
 
   return (
     <AgentsContext.Provider value={view.agentsById}>
@@ -1699,6 +1853,7 @@ export function App() {
       <QueueActionsContext.Provider value={queueActions}>
       <McpContext.Provider value={mcpCard}>
       <ReplyHandoffContext.Provider value={replyHandoff}>
+      <BookmarksContext.Provider value={bookmarkActions}>
         <div
           className="app"
           // Opening or closing something pinned below by hand: the text
@@ -1726,6 +1881,9 @@ export function App() {
             onWheel={() => (openedRow.current = undefined)}
             onTouchMove={() => (openedRow.current = undefined)}
             onScroll={(event) => {
+              if (onOpeningScreen(event.currentTarget)) {
+                return;
+              }
               const { scrollTop, clientHeight } = event.currentTarget;
               const before = scroll.current.following;
               lookAgain(event.currentTarget);
@@ -1792,21 +1950,13 @@ export function App() {
                     <InstallClaude ways={claudeMissing} />
                   ) : needsSignIn ? (
                     <div className="setup">
-                      <div className="empty-title">
-                        Chatty
-                        <br />
-                        Sign in to Claude to start.
-                      </div>
+                      <Welcome>Sign in to Claude to start.</Welcome>
                       {signInButton}
                       <div>Uses your Claude subscription. Opens a terminal, and your browser from there.</div>
                     </div>
                   ) : (
                     <>
-                      <div className="empty-title">
-                        Chatty
-                        <br />
-                        Ask something to start a session.
-                      </div>
+                      <Welcome>Ask something to start a session.</Welcome>
                       {/* An ordinary first message as far as the transcript is
                           concerned, with one flag: the host starts the session it
                           opens with Chatty's guide in the system prompt, because
@@ -1824,6 +1974,11 @@ export function App() {
                   <SessionHistory
                     sessions={sessions}
                     archived={archivedSessions}
+                    groups={sessionGroups}
+                    onGroup={(sessionId) => vscodeApi.current.postMessage({ type: 'groupSession', sessionId })}
+                    onGroupAction={(id, action) =>
+                      vscodeApi.current.postMessage({ type: 'sessionGroup', id, action })
+                    }
                     onResume={(sessionId) =>
                       vscodeApi.current.postMessage({ type: 'resumeSession', sessionId })
                     }
@@ -1935,7 +2090,14 @@ export function App() {
                   // (`nextScrollState`), and the scroll event that lands there
                   // is what flips the state back - so there is no second piece
                   // of state to keep in step.
-                  stream.scrollTop = stream.scrollHeight;
+                  // Seen to travel, but never through more than a view and a
+                  // half of it: from the top of a long session the whole way
+                  // is a blur that lasts.
+                  const end = stream.scrollHeight - stream.clientHeight;
+                  stream.scrollTop = Math.max(stream.scrollTop, end - 1.5 * stream.clientHeight);
+                  // At once while a turn runs: what arrives on the way would
+                  // leave the journey short of the end, and following off.
+                  stream.scrollTo({ top: end, behavior: busy || reducedMotion() ? 'auto' : 'smooth' });
                 }
               }}
             >
@@ -1978,6 +2140,10 @@ export function App() {
 
           <LiveStatus
             activity={activity}
+            asking={asking}
+            stopping={stopping}
+            pauseOver={pauseOver}
+            onShowAsk={showAsk}
             thinkingTokens={thinkingTokens}
             liveThinking={liveThinking}
             liveReply={liveReply}
@@ -1999,39 +2165,15 @@ export function App() {
 
           <PermissionPrompt requests={asks} onDecide={decidePermission} />
 
-          {error && (
-            <div className="banner">
-              <span className="banner-text">{error}</span>
-              {/* Not under the opening screen's own: one button, one place. */}
-              {errorNeedsSignIn && !(isEmpty && needsSignIn) && signInButton}
-              {claudeMissing && !isEmpty && <InstallButton />}
+          {shownBanners.map(({ item: banner, leaving }) => (
+            <div
+              key={banner.id}
+              className={`banner${banner.id === 'notice' ? ' is-notice' : ''}${leaving ? ' is-leaving' : ''}`}
+              {...(leaving ? { inert: '' } : {})}
+            >
+              {banner.body}
             </div>
-          )}
-
-          {/* Stands aside for a real failure rather than sitting under it: a
-              refused sign-in raises the banner above with a Sign in button of
-              its own, and two of them would both say they are waiting. */}
-          {signInEnding && !error && (
-            <div className="banner is-notice">
-              <span className="banner-text">{signInEnding.text}</span>
-              <div className="banner-actions">
-                {signInButton}
-                <button
-                  type="button"
-                  className="banner-dismiss"
-                  onClick={() => {
-                    dispatch({ kind: 'signInEndingDismissed' });
-                    vscodeApi.current.postMessage({
-                      type: 'dismissSignInEnding',
-                      endsAt: signInEnding.endsAt,
-                    });
-                  }}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          )}
+          ))}
 
           {/* The window's radio (RadioStrip.tsx): every tab draws it, one plays. */}
           {radio.on && (
@@ -2048,23 +2190,26 @@ export function App() {
               inside the composer: it is a row above the box, and the column,
               the left edge and the rhythm below it are what every block here
               already shares. */}
-          {settings.showPlace && (
-            <ComposerPlace
-              workspaceRoot={workspaceRoot}
-              checkout={checkout}
-              /* `isEmpty`, not `messages.length` - reported 2026-09-02 as the
-                 button never appearing. `messages` is the RAW list, and in a
-                 project with auto-memory it already holds a `memory_recall`
-                 entry before anyone has said anything, so the offer was
-                 gated off on the one screen it exists for. `isSessionEmpty`
-                 is the panel's own answer to the same question and skips
-                 exactly that entry - it is what draws the welcome screen
-                 behind this row. `restoring` still counts: a reopened session
-                 has an empty view for as long as the read takes. */
-              started={!isEmpty || restoring}
-              onWorktree={() => vscodeApi.current.postMessage({ type: 'useWorktree' })}
-            />
-          )}
+          <ComposerPlace
+            shown={settings.showPlace}
+            workspaceRoot={workspaceRoot}
+            checkout={checkout}
+            /* `isEmpty`, not `messages.length` - reported 2026-09-02 as the
+               button never appearing. `messages` is the RAW list, and in a
+               project with auto-memory it already holds a `memory_recall`
+               entry before anyone has said anything, so the offer was
+               gated off on the one screen it exists for. `isSessionEmpty`
+               is the panel's own answer to the same question and skips
+               exactly that entry - it is what draws the welcome screen
+               behind this row. `restoring` still counts: a reopened session
+               has an empty view for as long as the read takes. */
+            started={!isEmpty || restoring}
+            onWorktree={() => vscodeApi.current.postMessage({ type: 'useWorktree' })}
+          >
+            {bookmarks.length > 0 && !isEmpty && !restoring && (
+              <BookmarkList bookmarks={bookmarks} blocks={blocks} onJump={({ place }) => place && jumpTo(place)} />
+            )}
+          </ComposerPlace>
 
           <SelectionBar onReply={setReplyQuote} />
 
@@ -2083,6 +2228,8 @@ export function App() {
             catalogueKnown={models.length > 0}
             catalogueSettled={catalogueSettled}
             busy={busy}
+            stopping={stopping}
+            missing={!isEmpty ? undefined : claudeMissing ? 'install' : needsSignIn ? 'signIn' : undefined}
             suggestion={composerSuggestion(panel)}
             working={working.agents.length}
             focusTick={focusTick}
@@ -2151,6 +2298,7 @@ export function App() {
             components. It listens on the document and portals to the body, so
             where it is mounted decides nothing except that it is mounted. */}
         <TooltipHost />
+      </BookmarksContext.Provider>
       </ReplyHandoffContext.Provider>
       </McpContext.Provider>
       </QueueActionsContext.Provider>

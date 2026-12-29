@@ -56,6 +56,7 @@ export const GOES = [
   'public/',
   'scripts/compare-package.mjs',
   'scripts/demo.mjs',
+  'scripts/demoSettings.mjs',
   'scripts/dev.mjs',
   'scripts/export-public.mjs',
   'scripts/make-buttons.mjs',

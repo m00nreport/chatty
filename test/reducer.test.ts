@@ -71,13 +71,13 @@ describe('buildSessionView', () => {
   });
 
   it('lets the newest pause take over the strip heading', () => {
-    // "Running Bash" through a two-minute retry is the exact impression the
+    // "Running a command" through a two-minute retry is the exact impression the
     // frame exists to correct, so it must not survive one.
     const running = buildSessionView([
       { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
       assistant(null, { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }),
     ]);
-    expect(describeActivity(running).label).toBe('Running Bash');
+    expect(describeActivity(running).pause).toBeUndefined();
 
     const retrying = buildSessionView([
       { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
@@ -88,7 +88,22 @@ describe('buildSessionView', () => {
         rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour' },
       },
     ]);
-    expect(describeActivity(retrying).label).toBe('Rate limited');
+    expect(liveHeading(describeActivity(retrying))).toBe('Rate limited');
+  });
+
+  it('does not take a warning about a limit for a pause', () => {
+    // Nothing is held up: "Usage" stood over a whole thought and a whole reply.
+    const view = buildSessionView([
+      { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
+      {
+        type: 'rate_limit_event',
+        parent_tool_use_id: null,
+        rate_limit_info: { status: 'allowed_warning', rateLimitType: 'seven_day', utilization: 0.27 },
+      },
+    ]);
+    expect(view.main.map((item) => item.kind)).toEqual(['user', 'waiting']);
+    expect(describeActivity(view).pause).toBeUndefined();
+    expect(liveHeading(describeActivity(view), { reply: true })).toBe('Writing');
   });
 
   it('says nothing for a rate-limit frame reporting that all is well', () => {
@@ -429,7 +444,7 @@ describe('buildSessionView', () => {
       label: 'Compacting',
     });
     // The whole point of the line: it is what the live strip says too.
-    expect(describeActivity(during).label).toBe('Compacting');
+    expect(liveHeading(describeActivity(during))).toBe('Compacting');
 
     // And when the fold lands, the boundary line with the numbers takes over
     // rather than sitting under a line saying it is still going.
@@ -801,7 +816,8 @@ describe('describeActivity', () => {
       assistant(null, { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'npm test' } }),
     ]);
     const activity = describeActivity(view);
-    expect(activity.label).toBe('Running Bash');
+    expect(activity.label).toBe('Running a command');
+    expect(activity.running).toEqual(['t1']);
     expect(activity.toolCount).toBe(1);
     expect(activity.lines).toEqual(['Bash npm test']);
   });
@@ -811,7 +827,7 @@ describe('describeActivity', () => {
     expect(describeActivity(view).label).toBe('Thinking');
   });
 
-  it('reports a running subagent when nothing else is in flight', () => {
+  it('says it waits for a subagent the turn cannot go on without', () => {
     const view = buildSessionView([
       assistant(null, {
         type: 'tool_use',
@@ -819,17 +835,45 @@ describe('describeActivity', () => {
         name: 'Agent',
         input: { subagent_type: 'Explore', description: 'look around' },
       }),
+      { type: 'system', subtype: 'task_started', task_type: 'local_agent', task_id: 'k-a1', tool_use_id: 'a1', is_backgrounded: false, parent_tool_use_id: null },
       assistant('a1', { type: 'text', text: 'searching' }),
     ]);
-    expect(describeActivity(view).label).toBe('Running subagent');
+    expect(describeActivity(view).label).toBe('Waiting for a subagent');
   });
 
-  it('pluralises several running subagents', () => {
+  it('pluralises several, without a number of its own', () => {
     const view = buildSessionView([
       assistant(null, { type: 'tool_use', id: 'a1', name: 'Agent', input: { subagent_type: 'x' } }),
       assistant(null, { type: 'tool_use', id: 'a2', name: 'Agent', input: { subagent_type: 'y' } }),
+      { type: 'system', subtype: 'task_started', task_type: 'local_agent', task_id: 'k-a1', tool_use_id: 'a1', is_backgrounded: false, parent_tool_use_id: null },
+      { type: 'system', subtype: 'task_started', task_type: 'local_agent', task_id: 'k-a2', tool_use_id: 'a2', is_backgrounded: false, parent_tool_use_id: null },
     ]);
-    expect(describeActivity(view).label).toBe('Running 2 subagents');
+    expect(describeActivity(view).label).toBe('Waiting for subagents');
+  });
+
+  it('says what Claude is doing while subagents work in the background', () => {
+    // The pin above already counts them. The strip said "Running 3 subagents"
+    // over a session that was thinking and writing all the while.
+    const view = buildSessionView([
+      { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
+      assistant(null, { type: 'tool_use', id: 'a1', name: 'Agent', input: { subagent_type: 'x', run_in_background: true } }),
+    ]);
+    const activity = describeActivity(view);
+    expect(activity.source).toBe('idle');
+    expect(liveHeading(activity, { thinking: true })).toBe('Thinking');
+    expect(liveHeading(activity, { reply: true })).toBe('Writing');
+    // With the turn over they are all there is to wait for.
+    expect(describeActivity(view, { turnRunning: false }).label).toBe('Waiting for a subagent');
+  });
+
+  it('counts calls that run side by side', () => {
+    const calls = (names: string[]) =>
+      describeActivity(
+        buildSessionView(names.map((name, at) => assistant(null, { type: 'tool_use', id: `t${at}`, name, input: { file_path: `${at}.ts` } })))
+      );
+    expect(calls(['Read', 'Read', 'Read']).label).toBe('Reading 3 files');
+    expect(calls(['Read', 'Bash']).label).toBe('Running 2 tools');
+    expect(calls(['Read', 'Bash']).running).toEqual(['t0', 't1']);
   });
 
   it("does not charge a subagent's tool calls to the main thread", () => {
@@ -848,7 +892,7 @@ describe('describeActivity', () => {
     expect(activity.toolCount).toBe(0);
     expect(activity.lines).toEqual([]);
     // The main thread is still described by what it is waiting on.
-    expect(activity.label).toBe('Running subagent');
+    expect(describeActivity(view, { turnRunning: false }).label).toBe('Waiting for a subagent');
   });
 
   it('never shows conversation prose, only what is being done', () => {
@@ -875,8 +919,8 @@ describe('describeActivity', () => {
       { type: 'user', parent_tool_use_id: null, message: { content: 'also do X' }, sendUuid: 'abc' },
     ];
     const view = buildSessionView(running);
-    const queued = describeActivity(view, 3, ['abc']);
-    expect(queued.label).toBe('Running Bash');
+    const queued = describeActivity(view, { queued: ['abc'] });
+    expect(queued.label).toBe('Running a command');
     expect(queued.toolCount).toBe(2);
     expect(queued.lines).toEqual(['Read a.ts', 'Bash npm test']);
     // Once the CLI has taken it, it is where the conversation goes on from.
@@ -897,7 +941,7 @@ describe('describeActivity', () => {
 
   it('still names a call running from before a message folded into the turn', () => {
     const activity = describeActivity(buildSessionView(folded()));
-    expect(activity.label).toBe('Running Bash');
+    expect(activity.label).toBe('Running a command');
     // Counted from the message, as before: only the label reaches back.
     expect(activity.toolCount).toBe(0);
   });
@@ -917,7 +961,7 @@ describe('describeActivity', () => {
 
   it('keeps reaching back past a plain note written mid-turn', () => {
     const view = buildSessionView(folded([{ type: 'companion_note', parent_tool_use_id: null, text: 'Plan dismissed' }]));
-    expect(describeActivity(view).label).toBe('Running Bash');
+    expect(describeActivity(view).label).toBe('Running a command');
   });
 
   it('does not name a call a finished turn left running', () => {
@@ -952,7 +996,7 @@ describe('describeActivity', () => {
       assistant(null, { type: 'tool_use', id: 't2', name: 'B', input: { command: 'two' } }),
       assistant(null, { type: 'tool_use', id: 't3', name: 'C', input: { command: 'three' } }),
     ]);
-    expect(describeActivity(view, 2).lines).toEqual(['B two', 'C three']);
+    expect(describeActivity(view, { lineCount: 2 }).lines).toEqual(['B two', 'C three']);
   });
 
   // Keyed by where it sat, every line was new on every call and played its
@@ -961,8 +1005,8 @@ describe('describeActivity', () => {
     const calls = ['one', 'two', 'three'].map((command, index) =>
       assistant(null, { type: 'tool_use', id: `t${index}`, name: 'Bash', input: { command } })
     );
-    expect(describeActivity(buildSessionView(calls.slice(0, 2)), 2).lineIds).toEqual(['t0', 't1']);
-    expect(describeActivity(buildSessionView(calls), 2).lineIds).toEqual(['t1', 't2']);
+    expect(describeActivity(buildSessionView(calls.slice(0, 2)), { lineCount: 2 }).lineIds).toEqual(['t0', 't1']);
+    expect(describeActivity(buildSessionView(calls), { lineCount: 2 }).lineIds).toEqual(['t1', 't2']);
   });
 
   it('says it is waiting when the turn has produced nothing yet', () => {
@@ -970,6 +1014,7 @@ describe('describeActivity', () => {
     expect(activity).toEqual({
       label: 'Waiting for Claude',
       source: 'idle',
+      running: [],
       toolCount: 0,
       lines: [],
       lineIds: [],
@@ -978,10 +1023,8 @@ describe('describeActivity', () => {
 
   it('stamps which branch produced the label, so nothing has to read the copy', () => {
     // The whole point of `source`: every arm is identifiable without comparing
-    // the heading against a display string. `liveHeading` is the caller that
-    // used to do exactly that, and the two arms it may override - 'busy' and
-    // 'idle' - are the ones that used to be spelled "Working" and "Waiting for
-    // Claude" in its own condition.
+    // the heading against a display string, which is what `liveMood` used to
+    // do.
     const sourceOf = (messages: RawMessage[]) => describeActivity(buildSessionView(messages)).source;
     const started = { type: 'user', parent_tool_use_id: null, message: { content: 'go' } };
     const call = assistant(null, {
@@ -998,7 +1041,9 @@ describe('describeActivity', () => {
 
     expect(sourceOf([])).toBe('idle');
     expect(sourceOf([started, call])).toBe('tool');
-    expect(sourceOf([started, call, result])).toBe('busy');
+    // The same wait as before the first word, and the same word for it. It was
+    // "Working" until 2026-12-29.
+    expect(sourceOf([started, call, result])).toBe('idle');
     expect(sourceOf([started, assistant(null, { type: 'thinking', thinking: 'hmm' })])).toBe(
       'thinking'
     );
@@ -1011,10 +1056,12 @@ describe('describeActivity', () => {
           name: 'Agent',
           input: { subagent_type: 'Explore' },
         }),
+        { type: 'system', subtype: 'task_started', task_type: 'local_agent', task_id: 'k-a1', tool_use_id: 'a1', is_backgrounded: false, parent_tool_use_id: null },
       ])
     ).toBe('subagent');
+    const pauseOf = (messages: RawMessage[]) => describeActivity(buildSessionView(messages)).pause;
     expect(
-      sourceOf([
+      pauseOf([
         started,
         {
           type: 'rate_limit_event',
@@ -1022,19 +1069,19 @@ describe('describeActivity', () => {
           rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour' },
         },
       ])
-    ).toBe('waiting');
+    ).toMatchObject({ label: 'Rate limited' });
     const compacting: RawMessage = {
       type: 'system',
       subtype: 'status',
       status: 'compacting',
       parent_tool_use_id: null,
     };
-    expect(sourceOf([started, compacting])).toBe('compacting');
+    expect(pauseOf([started, compacting])).toMatchObject({ label: 'Compacting', busy: true });
     // The failure is filed under the same key and REPLACES the running line,
     // so the key alone would keep the mascot squinting over a compaction that
-    // is not happening.
+    // is not happening. Nor is it a pause: the turn goes on.
     expect(
-      sourceOf([
+      pauseOf([
         started,
         compacting,
         {
@@ -1046,118 +1093,81 @@ describe('describeActivity', () => {
           parent_tool_use_id: null,
         },
       ])
-    ).toBe('waiting');
+    ).toBeUndefined();
   });
 });
 
-describe('liveHeading', () => {
-  // Built from the DISCRIMINANT first and the copy second, because that is the
-  // order the function reads them in: `source` decides whether the buffers may
-  // override at all, and `label` is only what comes back when they may not.
-  // Spelling the label alone - which this helper used to do - made every case
-  // below a test of a display string, so a reworded heading failed the suite as
-  // though someone had merely changed the wording.
-  const said = (source: LiveActivity['source'], label: string): LiveActivity => ({
-    label,
-    source,
-    toolCount: 0,
-    lines: [],
-    lineIds: [],
-  });
-
-  it('says it is writing while the reply streams, before the block is an item', () => {
-    // The two sources that mean the transcript knows nothing more specific -
-    // and the second is the one that was an outright lie, since a turn that
-    // answers without touching a tool never leaves it.
-    expect(liveHeading(said('busy', 'Working'), false, true)).toBe('Writing');
-    expect(liveHeading(said('idle', 'Waiting for Claude'), false, true)).toBe('Writing');
-  });
-
-  it('says it is thinking before the thought reaches the transcript', () => {
-    expect(liveHeading(said('idle', 'Waiting for Claude'), true, false)).toBe('Thinking');
-  });
-
-  it('reads the source, not the heading, so rewording copy changes nothing', () => {
-    // The regression this pair exists for. Both carry headings that appear
-    // nowhere in the code, so if either result depended on the wording it could
-    // only be wrong. Before 2026-08-29 the first of these returned its own
-    // label instead of 'Writing', because the override was keyed off the exact
-    // strings "Working" and "Waiting for Claude".
-    expect(liveHeading(said('busy', 'Beavering away'), false, true)).toBe('Writing');
-    expect(liveHeading(said('tool', 'Hard at it on Bash'), true, true)).toBe(
-      'Hard at it on Bash'
-    );
-  });
-
-  it('lets a running tool outrank a thought still sitting in the buffer', () => {
-    // Nothing clears the thinking buffer when a tool starts - only the reply
-    // and the next turn do - so the thought had immediately before the call is
-    // still in it for as long as that call runs. It used to win there.
-    const view = buildSessionView([
-      { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
-      assistant(null, { type: 'thinking', thinking: 'I will list the files' }),
-      assistant(null, { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }),
-    ]);
-    const activity = describeActivity(view);
-    expect(activity.label).toBe('Running Bash');
-    expect(liveHeading(activity, true, false)).toBe('Running Bash');
-  });
-
-  it('lets a pause and a subagent outrank both buffers', () => {
-    expect(liveHeading(said('waiting', 'Rate limited'), true, true)).toBe('Rate limited');
-    expect(liveHeading(said('waiting', 'Retrying'), false, true)).toBe('Retrying');
-    expect(liveHeading(said('subagent', 'Running 2 subagents'), true, false)).toBe(
-      'Running 2 subagents'
-    );
-  });
-
-  it('leaves the label alone when neither buffer holds anything', () => {
-    expect(liveHeading(said('busy', 'Working'), false, false)).toBe('Working');
-    expect(liveHeading(said('idle', 'Waiting for Claude'), false, false)).toBe(
-      'Waiting for Claude'
-    );
-    // Whitespace does not count as having said something. That test moved with
-    // the rule: it is `StreamBuffer.hasText` now, in test/streamBuffer.test.ts.
-  });
-});
-
-describe('liveMood', () => {
-  const at = (source: LiveActivity['source']): LiveActivity => ({
+describe('liveMood and liveHeading', () => {
+  // Built from the SOURCE, with words that appear nowhere in the code: a result
+  // that depended on the wording could only be wrong. Rewording a heading used
+  // to switch the overrides off (until 2026-08-29).
+  const at = (source: LiveActivity['source'], pause?: LiveActivity['pause']): LiveActivity => ({
     label: 'any words at all',
     source,
+    ...(pause ? { pause } : {}),
+    running: source === 'tool' ? ['t1'] : [],
     toolCount: 0,
     lines: [],
     lineIds: [],
   });
+  const retry = { id: 'w1', label: 'Retrying, 2 of 10', retryMs: 4000 };
+  const compacting = { id: 'w2', label: 'Compacting', busy: true as const };
+  const everything = { thinking: true, reply: true, drafting: 'Writing poem.md' };
 
-  it('takes a specific source as it is, whatever the buffers hold', () => {
-    for (const source of ['tool', 'subagent', 'thinking', 'waiting', 'compacting'] as const) {
-      expect(liveMood(at(source), true, true)).toBe(source);
+  it('puts what the reader owes first, whatever else is going on', () => {
+    for (const activity of [at('tool'), at('subagent'), at('idle'), at('idle', retry)]) {
+      expect(liveMood(activity, { ...everything, asking: 'permission' })).toBe('asking');
     }
+    expect(liveHeading(at('tool'), { asking: 'permission' })).toBe('Waiting for your permission');
+    expect(liveHeading(at('tool'), { asking: 'answer' })).toBe('Waiting for your answer');
+    expect(liveHeading(at('idle'), { asking: 'plan' })).toBe('Waiting for you to approve the plan');
   });
 
-  it('lets the buffers speak only over busy and idle, thinking first', () => {
-    expect(liveMood(at('idle'), true, true)).toBe('thinking');
-    expect(liveMood(at('busy'), false, true)).toBe('writing');
-    expect(liveMood(at('idle'), false, true)).toBe('writing');
+  it('answers Stop at once, over the card it takes down', () => {
+    expect(liveMood(at('tool'), { ...everything, asking: 'permission', stopping: true })).toBe('stopping');
+    expect(liveHeading(at('tool'), { stopping: true })).toBe('Stopping');
   });
 
-  it('reads busy as working and idle as waiting for the first word', () => {
-    expect(liveMood(at('busy'), false, false)).toBe('working');
-    expect(liveMood(at('idle'), false, false)).toBe('idle');
+  it('lets a pause outrank the work, until the next request ends it', () => {
+    expect(liveHeading(at('tool', retry), everything)).toBe('Retrying, 2 of 10');
+    // The retry worked: the word stood over the whole thought and the whole
+    // paragraph that proved it, until a block of either was finished.
+    expect(liveHeading(at('idle', retry), { thinking: true, pauseOver: true })).toBe('Thinking');
+    expect(liveHeading(at('idle', retry), { reply: true, pauseOver: true })).toBe('Writing');
+    expect(liveHeading(at('idle', retry), { pauseOver: true })).toBe('Waiting for Claude');
   });
 
-  it('says what is being written over everything but a pause', () => {
+  it('leaves a compaction up until the CLI says it is over', () => {
+    expect(liveMood(at('idle', compacting), { ...everything, pauseOver: true })).toBe('compacting');
+  });
+
+  it('says what is being written over any call before it', () => {
     // The report: a minute of Write under "Thinking", because the thought
     // before it was still in the buffer and the call was not an item yet.
-    for (const source of ['tool', 'subagent', 'thinking', 'busy', 'idle'] as const) {
-      expect(liveMood(at(source), true, true, 'Writing poem.md')).toBe('writing');
-      expect(liveHeading(at(source), true, true, 'Writing poem.md')).toBe('Writing poem.md');
+    for (const source of ['tool', 'subagent', 'thinking', 'idle'] as const) {
+      expect(liveMood(at(source), everything)).toBe('writing');
+      expect(liveHeading(at(source), everything)).toBe('Writing poem.md');
     }
-    for (const source of ['waiting', 'compacting'] as const) {
-      expect(liveMood(at(source), false, false, 'Writing poem.md')).toBe(source);
-      expect(liveHeading(at(source), false, false, 'Writing poem.md')).toBe('any words at all');
+  });
+
+  it('lets a running tool and an awaited subagent outrank both buffers', () => {
+    for (const source of ['tool', 'subagent'] as const) {
+      expect(liveMood(at(source), { thinking: true, reply: true })).toBe(source);
+      expect(liveHeading(at(source), { thinking: true, reply: true })).toBe('any words at all');
     }
+  });
+
+  it('fills the gap with the buffers, thinking first', () => {
+    expect(liveMood(at('idle'), { thinking: true, reply: true })).toBe('thinking');
+    expect(liveMood(at('idle'), { reply: true })).toBe('writing');
+    expect(liveMood(at('idle'))).toBe('idle');
+    expect(liveHeading(at('idle'))).toBe('Waiting for Claude');
+  });
+
+  it('says it is writing over a thought that is already finished', () => {
+    // The thought is the newest item until the reply after it is whole.
+    expect(liveMood(at('thinking'), { reply: true })).toBe('writing');
+    expect(liveMood(at('thinking'))).toBe('thinking');
   });
 });
 
@@ -1480,12 +1490,7 @@ describe('liveSubagents', () => {
     expect(live.active).toBe(true);
   });
 
-  it('is the number the live strip prints, workflow agents included', () => {
-    // The bug this function exists to prevent, and it shipped: the pin folded
-    // workflow agents in and the strip did not, so "4 subagents working" sat
-    // three lines above "Running 3 subagents". The two must not be able to
-    // disagree, so this asserts the strip against the pin's own count rather
-    // than against a number typed here.
+  it('is what the live strip waits for once the turn is over, workflow agents included', () => {
     const view = viewOf(
       [leaf('root')],
       [
@@ -1496,15 +1501,16 @@ describe('liveSubagents', () => {
         ]),
       ]
     );
-    const live = liveSubagents(view.agents, view.workflowsById);
-    expect(live.count).toBe(4);
-    expect(describeActivity(view).label).toBe(`Running ${live.count} subagents`);
-    expect(describeActivity(view).source).toBe('subagent');
+    const after = describeActivity(view, { turnRunning: false });
+    expect(after.label).toBe('Waiting for subagents');
+    expect(after.source).toBe('subagent');
   });
 
-  it('says "Running subagent" for a lone workflow agent, same as for a lone subagent', () => {
+  it('waits for a lone workflow agent the way it waits for a lone subagent', () => {
     const view = viewOf([], [workflow('wf1', [agentProgress('a1', 'start')])]);
-    expect(describeActivity(view).label).toBe('Running subagent');
+    expect(describeActivity(view, { turnRunning: false }).label).toBe('Waiting for a subagent');
+    // A workflow never holds the turn that started it.
+    expect(describeActivity(view).label).toBe('Waiting for Claude');
   });
 });
 
@@ -2682,7 +2688,7 @@ describe('what the live strip says it is doing', () => {
       { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
       assistant(null, { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }),
     ]);
-    expect(describeActivity(view).label).toBe('Running Bash');
+    expect(describeActivity(view).label).toBe('Running a command');
   });
 
   it('uses the readable name for an MCP tool', () => {
@@ -2695,16 +2701,16 @@ describe('what the live strip says it is doing', () => {
         input: {},
       }),
     ]);
-    expect(describeActivity(view).label).toBe('Running m00nreport: list projects');
+    expect(describeActivity(view).label).toBe('Using m00nreport');
   });
 
-  it('says Working once the tools have finished and nothing else is live', () => {
+  it('waits for Claude once the tools have finished and nothing else is live', () => {
     const view = buildSessionView([
       { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
       assistant(null, { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }),
       toolResult('t1'),
     ]);
-    expect(describeActivity(view).label).toBe('Working');
+    expect(describeActivity(view).label).toBe('Waiting for Claude');
   });
 
   it('prefers the running tool over a live subagent', () => {
@@ -2720,10 +2726,10 @@ describe('what the live strip says it is doing', () => {
       }),
       assistant(null, { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }),
     ]);
-    expect(describeActivity(view).label).toBe('Running Bash');
+    expect(describeActivity(view).label).toBe('Running a command');
   });
 
-  it('prefers a live subagent over thinking', () => {
+  it('prefers a subagent the turn waits for over a finished thought', () => {
     const view = buildSessionView([
       { type: 'user', parent_tool_use_id: null, message: { content: 'go' } },
       assistant(null, {
@@ -2732,9 +2738,10 @@ describe('what the live strip says it is doing', () => {
         name: 'Agent',
         input: { subagent_type: 'Explore' },
       }),
+      { type: 'system', subtype: 'task_started', task_type: 'local_agent', task_id: 'k-a1', tool_use_id: 'a1', is_backgrounded: false, parent_tool_use_id: null },
       assistant(null, { type: 'thinking', thinking: 'weighing it up' }),
     ]);
-    expect(describeActivity(view).label).toBe('Running subagent');
+    expect(describeActivity(view).label).toBe('Waiting for a subagent');
   });
 });
 
@@ -2937,7 +2944,7 @@ describe('a changed file in the transcript', () => {
       editCall,
     ]);
     const activity = describeActivity(view);
-    expect(activity.label).toBe('Running Edit');
+    expect(activity.label).toBe('Editing a file');
     // A file change is a tool call like any other, so it belongs in the count.
     expect(activity.toolCount).toBe(1);
     expect(activity.lines).toEqual(['Edit src/a.ts']);

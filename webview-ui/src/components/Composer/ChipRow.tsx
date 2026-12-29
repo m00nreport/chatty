@@ -53,7 +53,7 @@ export function ChipRow({
             <ReplyIcon />
             <span className="chip-name">{quote.replace(/\s+/g, ' ')}</span>
             <button className="chip-remove" aria-label="Remove the quote" onClick={onDropQuote}>
-              x
+              ×
             </button>
           </div>
         )}
@@ -77,7 +77,7 @@ export function ChipRow({
               aria-label="Stop showing the current file"
               onClick={() => onDismiss(fileReference(offered))}
             >
-              x
+              ×
             </button>
           </div>
         )}
@@ -117,7 +117,7 @@ export function ChipRow({
               aria-label={`Remove ${chip.name}`}
               onClick={() => onRemove(chip.id)}
             >
-              x
+              ×
             </button>
           </div>
         ))}

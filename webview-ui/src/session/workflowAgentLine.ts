@@ -149,7 +149,7 @@ export function workflowAgentLine(
   }
 
   return {
-    meta: facts.join(' - '),
+    meta: facts.join(' · '),
     // A blank line between them now: with a prompt and a result both running
     // to several lines, single newlines ran the two together into one block.
     title: extra.length > 0 ? [agent.label, ...extra].join('\n\n') : undefined,

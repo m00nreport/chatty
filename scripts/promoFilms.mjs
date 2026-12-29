@@ -19,7 +19,7 @@
  * Everything said in here is read by strangers on the Marketplace page, so it
  * stays English, neutral and true of what the panel does.
  */
-import { DEMO_SETTINGS } from './demo.mjs';
+import { DEMO_SETTINGS } from './demoSettings.mjs';
 
 /* ------------------------------------------------------- what the host sends */
 
@@ -52,7 +52,7 @@ const meters = (percentage, fiveHour) => [
 /** For a panel that shares the window: few enough controls that they and the buttons fit in one row. */
 const NARROW = { showRemote: false, showPlanLimits: false, showContext: false };
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const model = (value, displayName, resolvedModel) => ({ value, displayName, resolvedModel, supportsEffort: true, supportedEffortLevels: EFFORTS });
+const model = (value, displayName, resolvedModel) => ({ value, displayName, resolvedModel, supportsEffort: true, supportedEffortLevels: EFFORTS, supportsFastMode: value === 'default' || value === 'opus' });
 
 /** What every panel is told before its scene. `over` is the settings it differs in; `working` is a turn under way. */
 const begins = (over = {}, context = [24, 32], working = true) => [
@@ -454,7 +454,8 @@ const terminals = {
       tab: 'Fix the server',
       scale: 1.16,
       share: 0.6,
-      before: [...begins(NARROW), asked('why is my dev server down?')],
+      // Auto would not have asked about the command.
+      before: [...begins({ ...NARROW, permissionMode: 'acceptEdits' }), asked('why is my dev server down?')],
       live: [
         { at: 0.6, post: [calls('t1', 'mcp__terminals__list_terminals', {})] },
         { at: 1.0, post: [returns('t1'), calls('t2', 'mcp__terminals__read_terminal', { id: 1 })] },
@@ -610,6 +611,10 @@ const dictation = {
 
 /** One scene that plays over and over, `length` seconds a turn. */
 const loop = (scene, length) => ({ loop: true, length, scenes: [{ ...scene, start: 0, end: length }] });
+
+/** For another place that plays the same conversations: `siteFilms.mjs`. */
+export const SCENES = { subagents, thinking, compact, code, plan, workflow, worktrees, terminals, previews, dictation };
+export const SAY = { answered, asked, begins, edited, meters, returns, sdk, tells };
 
 /** By the name of the file each is written to. */
 export const FILMS = {

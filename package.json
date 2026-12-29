@@ -3,7 +3,7 @@
   "displayName": "Chatty Powered by Claude: Subagent Tree for VS Code",
   "description": "More than the official extension for Claude Code in VS Code: live thinking, a live subagent tree, edits as they are written, what each plan step costs, worktrees and file previews. Open source, no telemetry.",
   "icon": "media/icon.png",
-  "version": "0.8.20",
+  "version": "0.8.21",
   "publisher": "m00nreport",
   "license": "MIT",
   "repository": {
@@ -81,6 +81,11 @@
         "title": "Rename Session",
         "category": "Chatty",
         "icon": "$(edit)"
+      },
+      {
+        "command": "claude-code-companion.groupSession",
+        "title": "Move Session to Group...",
+        "category": "Chatty"
       },
       {
         "command": "claude-code-companion.revealSession",
@@ -165,6 +170,10 @@
           "command": "claude-code-companion.renameSession",
           "when": "view == claudeCodeCompanion.sessions",
           "group": "inline"
+        },
+        {
+          "command": "claude-code-companion.groupSession",
+          "when": "view == claudeCodeCompanion.sessions"
         }
       ],
       "commandPalette": [
@@ -192,6 +201,10 @@
         },
         {
           "command": "claude-code-companion.renameSession",
+          "group": "1_run"
+        },
+        {
+          "command": "claude-code-companion.groupSession",
           "group": "1_run"
         },
         {
@@ -698,6 +711,7 @@
     "mdast-util-from-markdown": "^2.0.3",
     "mdast-util-gfm": "^3.1.0",
     "mdast-util-to-hast": "^13.2.1",
+    "mermaid": "13.0.0",
     "micromark-extension-gfm": "^3.0.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",

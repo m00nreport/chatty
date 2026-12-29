@@ -12,7 +12,7 @@ type Group = { count: number; first: number; phrase: (count: number) => string }
  * files, and 3 more steps". The three biggest groups by count, the rest as a
  * number; files are counted once however often they were read or edited;
  * thinking and narration are not steps, and the narration is said at the end as
- * notes ("- 2 notes").
+ * notes ("· 2 notes").
  */
 export function workSummary(items: readonly WorkItem[], longRunning: ReadonlySet<string>): string {
   const groups = new Map<string, Group>();
@@ -93,14 +93,14 @@ export function workSummary(items: readonly WorkItem[], longRunning: ReadonlySet
   // Said the way the tool group said it: a folded window can hold a command
   // still running in the background, with its output and Stop behind the fold.
   if (running > 0) {
-    line = `${line} - ${running} running`;
+    line = `${line} · ${running} running`;
   }
   if (failed > 0) {
-    line = `${line} - ${failed} failed`;
+    line = `${line} · ${failed} failed`;
   }
   // The narration folded in with the work, counted the way the Claude desktop
   // app counts it ("· 2 notes"): without it nothing on the folded line says
   // there is text to read behind it. Asked for 2026-11-30.
   const notes = items.filter((item) => item.kind === 'text').length;
-  return notes > 0 ? `${line} - ${plural(notes, 'note')}` : line;
+  return notes > 0 ? `${line} · ${plural(notes, 'note')}` : line;
 }

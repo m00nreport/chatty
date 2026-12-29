@@ -1,11 +1,15 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { LiveActivity } from '../session/types';
+import { clockKeys, liveTime, sinceFirst } from '../session/liveClock';
+import { useNow } from '../session/clock';
 import { useStreamHasText, useStreamText } from '../useStreamBuffer';
 import { FadeText } from './FadeSpan';
 import type { StreamBuffer } from '../session/streamBuffer';
 import type { DraftStore } from '../session/toolDraft';
 import { liveHeading, liveMood } from '../session/reducer';
+import type { Asking } from '../session/reducer';
 import { Mascot } from './Mascot';
+import { MOTION_OVER_MS, reducedMotion } from '../reducedMotion';
 import { LIVE_VIEWS } from '../../../src/types';
 import type { LiveView } from '../../../src/types';
 import { plural } from '../plural';
@@ -22,6 +26,14 @@ const HOLD_MS = 400;
 
 type Props = {
   activity: LiveActivity;
+  /** The card the turn is held by, if there is one. */
+  asking: Asking | undefined;
+  /** Stop was pressed and has not taken effect yet. */
+  stopping: boolean;
+  /** The pause in `activity` is over: the CLI has a request going again. */
+  pauseOver: boolean;
+  /** Bring that card into view. */
+  onShowAsk: () => void;
   /** Running estimate of thinking tokens spent this turn. */
   thinkingTokens: number;
   /**
@@ -48,6 +60,7 @@ type Props = {
  * say" is the whole thing. A two-way toggle makes one of those the loser.
  */
 const VIEWS = LIVE_VIEWS;
+
 type View = LiveView;
 
 const NEXT_VIEW: Record<View, string> = {
@@ -79,6 +92,10 @@ function lastLine(text: string): { text: string; start: number } {
  */
 export function LiveStatus({
   activity,
+  asking,
+  stopping,
+  pauseOver,
+  onShowAsk,
   thinkingTokens,
   liveThinking: thinkingBuffer,
   liveReply: replyBuffer,
@@ -107,28 +124,31 @@ export function LiveStatus({
   const following = useRef(true);
 
   /**
-   * What is happening: the turn's own label - "Running Bash", "Running 2
-   * subagents", "Working", "Waiting for Claude" - unless one of the two live
-   * buffers is filling a gap the transcript cannot yet describe. Which of the
-   * three wins is `liveMood`'s, so that the order is a tested pure function
-   * rather than a ternary in a component no suite can run; the heading and
-   * the mascot's face both come from it.
+   * What is happening. Which word wins is `liveMood`'s, so that the order is a
+   * tested pure function rather than a ternary in a component no suite can
+   * run; the heading and the mascot's face both come from it.
    *
    * NOT from the thinking token count. That is a running total for the turn,
    * so once a single thought had been had it stayed above zero and the strip
    * said "Thinking" for the rest of the turn, through every tool call.
    */
-  const mood = liveMood(activity, thinkingSaid, replySaid, drafting);
-  const heading = liveHeading(activity, thinkingSaid, replySaid, drafting);
+  const moment = { thinking: thinkingSaid, reply: replySaid, drafting, asking, stopping, pauseOver };
+  const mood = liveMood(activity, moment);
+  const heading = liveHeading(activity, moment);
+
+  // Written during render, which a second render of the same moment leaves as
+  // it was. See `session/liveClock.ts`.
+  const seen = useRef(new Map<string, number>());
+  const keys = visible ? clockKeys(mood, activity) : [];
+  const now = useNow(keys.length > 0) ?? 0;
+  // Asked with no keys as well: that is what forgets the ones that were up.
+  const first = sinceFirst(seen.current, keys, now);
+  const time = keys.length > 0 ? liveTime(mood, activity, now - first) : undefined;
   /**
    * Whether the BODY shows the thought rather than the activity lines. It
-   * follows the mood rather than the buffer: the buffer outlives the thought -
-   * nothing clears it until the reply or the next turn - so while a tool runs,
-   * what is in it is no longer what is happening, and showing it put a stale
-   * paragraph where the tool's own lines belong. The mood merges the two
-   * states that mean a thought: `source: 'thinking'`, and one still streaming
-   * under `busy`/`idle` - which a comparison against the heading's wording
-   * used to do here.
+   * follows the mood rather than the buffer: a thought can still be in the
+   * buffer while a call or a card is what is happening, and showing it put a
+   * stale paragraph where the tool's own lines belong.
    */
   const streaming = mood === 'thinking' && thinkingSaid;
 
@@ -146,18 +166,50 @@ export function LiveStatus({
     }
   }, [liveThinking, view, streaming]);
 
+  /**
+   * The view the reader has just left, while the body moves between the two.
+   * Only after their own click: the body also changes by itself, between a
+   * thought and a tool's lines, and that swap has to stand still - the height
+   * is fixed for it.
+   *
+   * Closing keeps the old body on screen until it has folded away. Without
+   * that all three steps were one frame each, 73px of them, beside a strip
+   * that itself arrives and leaves smoothly.
+   */
+  const [from, setFrom] = useState<View | undefined>(undefined);
+  useEffect(() => {
+    if (from === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setFrom(undefined), MOTION_OVER_MS);
+    return () => clearTimeout(timer);
+  }, [from]);
+  const closing = view === 'one' && from !== undefined;
+  /** Which body is on screen: the view's, or the one still folding away. */
+  const body = closing ? from : view;
+  const moving = closing ? ' is-closing' : from === 'one' ? ' is-opening' : from === 'lines' ? ' is-growing' : '';
+  const turnView = () => {
+    if (!reducedMotion()) {
+      setFrom(view);
+    }
+    onChangeView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]);
+  };
+
   // The thought in blocks that lay out on their own (`thoughtChunks`). The
   // four-line view draws the last two: anything older is above the top of a
   // box anchored to its bottom, and two blocks are thousands of characters.
-  const chunks = view !== 'one' && streaming ? thoughtChunks(liveThinking) : [];
-  const firstChunk = view === 'lines' ? Math.max(0, chunks.length - 2) : 0;
+  const chunks = body !== 'one' && streaming ? thoughtChunks(liveThinking) : [];
+  const firstChunk = body === 'lines' ? Math.max(0, chunks.length - 2) : 0;
 
   // The one-line position still has to say what is happening, so it borrows
   // the newest line of whatever the body would have shown.
   // Only the one-line position draws it, so the other two should not pay for
   // scanning the buffer to build it.
   const thought = view === 'one' && streaming ? lastLine(liveThinking) : undefined;
-  const peek = view !== 'one' ? '' : thought ? thought.text : (lines[lines.length - 1] ?? '');
+  // Not while a card is up, which says itself what it is about, nor over a
+  // reply being written: the newest line is what came before it.
+  const past = Boolean(asking) || (mood === 'writing' && !drafting);
+  const peek = view !== 'one' || past ? '' : thought ? thought.text : (lines[lines.length - 1] ?? '');
   // What the head row shows, each held for `HOLD_MS`. The face goes with its
   // heading, so the two cannot disagree for the length of a hold.
   const head = useSteady(heading, { heading, mood }, HOLD_MS);
@@ -167,11 +219,11 @@ export function LiveStatus({
     // The position is an `is-` class: `live-lines` and `live-peek` are already
     // the body and the tail, and a view class sharing either name matches the
     // root as well as the part it was meant to describe.
-    <div className={`live is-${view}${visible ? ' is-visible' : ''}`}>
+    <div className={`live is-${body}${moving}${visible ? ' is-visible' : ''}${mood === 'asking' ? ' is-asking' : ''}`}>
       <button
         className="live-head"
-        onClick={() => onChangeView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length])}
-        data-tooltip={NEXT_VIEW[view]}
+        onClick={mood === 'asking' ? onShowAsk : turnView}
+        data-tooltip={mood === 'asking' ? 'Show what is waiting for you' : NEXT_VIEW[view]}
       >
         <Mascot face={head.mood} />
         {/* Keyed by its words, so a new heading is a new element and plays
@@ -180,6 +232,9 @@ export function LiveStatus({
         <span className="live-label" key={head.heading}>
           {head.heading}
         </span>
+        {/* Only beside the moment it was counted for: a heading still held on
+            screen would otherwise wear the next one's time. */}
+        {time && head.heading === heading && <span className="live-count live-time">{time}</span>}
         {thinkingTokens > 0 && (
           <span className="live-count">{thinkingTokens} tokens</span>
         )}
@@ -207,7 +262,7 @@ export function LiveStatus({
         <span className="caret expand-caret" aria-hidden="true" />
       </button>
 
-      {view !== 'one' && streaming && (
+      {body !== 'one' && streaming && (
         <div
           className="live-thinking"
           ref={thinkingRef}
@@ -235,7 +290,7 @@ export function LiveStatus({
         </div>
       )}
 
-      {view !== 'one' && !streaming && lines.length > 0 && (
+      {body !== 'one' && !streaming && lines.length > 0 && (
         <div className="live-lines">
           {lines.map((line, index) => (
             // By the item the line stands for: see `recentLines`.

@@ -160,6 +160,9 @@ describe('what the panel borrows from the extension host', () => {
       // the sign-in works; two readings of the tag would let one half act on
       // a row the other does not recognise. Pure, no imports.
       'authFailure',
+      // What a bookmarked reply is called: the panel names it from its words
+      // and the host files it under that name. Pure, no imports.
+      'bookmarks',
       // A size, said the way a person says it - for the reason `duration`
       // below is here: the host now says one to the model (`show_file`'s
       // answer) and the panel on a card, and a copy on each side would round
@@ -244,6 +247,9 @@ describe('what the panel borrows from the extension host', () => {
       // where the quote ends would name a turn by the passage it quoted. No
       // imports.
       'replyQuote',
+      // Which group a past session is in. The host keeps the groups and the
+      // opening screen draws them. Pure, no imports.
+      'sessionGroups',
       // A session's defaults before anything is chosen. The panel starts from
       // them until the first settings frame arrives, and used to keep a copy
       // that every new switch had to be written into. Its one import is

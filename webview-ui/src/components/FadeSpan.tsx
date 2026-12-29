@@ -1,4 +1,5 @@
 import { createContext, useCallback, useRef, type ReactNode } from 'react';
+import { reducedMotion } from '../reducedMotion';
 import { FADE_MS, fadeIn, type Handoff, type Reveal } from '../session/fade';
 
 /**
@@ -37,7 +38,7 @@ function fade(element: HTMLElement, since: number): Animation | undefined {
   if (
     elapsed >= FADE_MS ||
     typeof element.animate !== 'function' ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    reducedMotion()
   ) {
     return undefined;
   }

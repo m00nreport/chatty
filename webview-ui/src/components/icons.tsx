@@ -76,6 +76,21 @@ export function PencilIcon({ size = ICON_SIZE.rowAction }: IconProps) {
   );
 }
 
+/** A bookmark: the ribbon, filled once something is saved. */
+export function BookmarkIcon({ size = ICON_SIZE.rowAction, filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <Frame size={size}>
+      <path
+        fill={filled ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+        d="M4 2.500h8V13.500L8 10.500 4 13.500Z"
+      />
+    </Frame>
+  );
+}
+
 /** Delete. */
 export function TrashIcon({ size = ICON_SIZE.rowAction }: IconProps) {
   return (
@@ -385,6 +400,24 @@ export function CompressIcon({ size = ICON_SIZE.menu }: IconProps) {
       size={size}
       d="M8 1.8V6M5.9 4 8 6.1 10.1 4M8 14.2V10M5.9 12 8 9.9l2.1 2.1M3 8h10"
     />
+  );
+}
+
+/** Remote: this conversation on a phone. `on` lights its screen. */
+export function PhoneIcon({ size = ICON_SIZE.stat, on = false }: IconProps & { on?: boolean }) {
+  return (
+    <MenuStroke size={size} d="M5.5 1.7h5a1 1 0 0 1 1 1v10.6a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V2.7a1 1 0 0 1 1-1ZM7.3 12.2h1.4">
+      {on && <path fill="currentColor" d="M5.7 3.4h4.6v7H5.7z" />}
+    </MenuStroke>
+  );
+}
+
+/** Device: this machine, for the reader's other ones. `on` lights its screen. */
+export function LaptopIcon({ size = ICON_SIZE.stat, on = false }: IconProps & { on?: boolean }) {
+  return (
+    <MenuStroke size={size} d="M3.9 3h8.2a.8.8 0 0 1 .8.8v6H3.1v-6a.8.8 0 0 1 .8-.8ZM1.5 12.6h13">
+      {on && <path fill="currentColor" d="M4.6 4.5h6.8v3.9H4.6z" />}
+    </MenuStroke>
   );
 }
 

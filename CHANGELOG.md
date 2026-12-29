@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.8.21
+
+### Added
+
+- **Diagrams.** A Mermaid diagram in a reply is drawn in the chat. Click it to see it large, or press Show source.
+- **Bookmarks.** Point at a reply and press Bookmark to save it. The list stands above the message box, and a click leads back to the reply.
+- **Session groups.** Sort past sessions into groups of your own: press the folder on a row of the opening screen, or run **Chatty: Move Session to Group**.
+- **Auto** in the permission menu: a second model checks each action and stops the risky ones. A fresh install starts in it; if you have used Chatty before, your mode stays as it was.
+- **The activity strip says when it is waiting for you**: for a permission, an answer or a plan. A click on it goes to the card.
+- The strip shows how long the current step has run, which attempt a retry is on and when the next one comes, and that Stop was pressed.
+- An error above the message box can be closed.
+
+### Changed
+
+- The strip names the work instead of the tool, and is about Claude itself while subagents work in the background.
+- The plan, the subagents, the strip, permission cards and errors open and close smoothly, and buttons answer a press.
+- Sign in, Install and the switches in the menu have the panel's own colour, and the small buttons have a visible edge.
+- Remote and Device are drawn as a phone and a laptop, and a narrow panel shows the drawings alone.
+- A finished "Read 2 files" opens straight onto the files.
+- The folder above the message box follows Claude into a worktree at once.
+
+### Fixed
+
+- After a plan was agreed, Claude asked about every edit and command, whatever the mode in the menu.
+- The strip said "Running Bash" while the command waited for your permission, and kept "Retrying", "Usage" and "Thinking" after they were over.
+- In a narrow tab the opening screen ran off the side, and a subagent's row lost its name.
+- Three or more permission cards pushed the message box and Stop off the panel.
+- An edit that was refused looked applied. It says so now, and why.
+- Escape in a menu, and Tab past the hidden strips, lost the keyboard.
+- A long opening screen in a small tab left the new conversation at its first line.
+
 ## 0.8.20
 
 ### Added

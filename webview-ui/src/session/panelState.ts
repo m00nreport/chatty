@@ -40,6 +40,8 @@
  * on a turn start, and the suggested next message - held from its frame,
  * dropped on a turn start, a result and `/clear`; effect: all the rest).
  */
+import type { Bookmark } from '../../../src/bookmarks';
+import type { SessionGroup } from '../../../src/sessionGroups';
 import { startsTurn } from '../../../src/sessionState';
 import { OUTPUT_STYLES } from '../../../src/types';
 import { defaultSettings } from '../../../src/sessionManager/settingsStore';
@@ -213,6 +215,10 @@ export type SessionUiState = {
   sessions: SessionSummary[];
   /** The archived ones, for the folded section under them. */
   archivedSessions: SessionSummary[];
+  /** The reader's own groups, whose sessions are in `sessions` too. */
+  sessionGroups: SessionGroup[];
+  /** The replies of this session its reader bookmarked. The host keeps them. */
+  bookmarks: Bookmark[];
   /**
    * What the `/mcp` card shows. One reading for the tab, because the card is
    * a live view and there is only ever one in the conversation.
@@ -334,6 +340,8 @@ export const INITIAL_PANEL_STATE: SessionUiState = {
   commands: [],
   sessions: [],
   archivedSessions: [],
+  sessionGroups: [],
+  bookmarks: [],
   mcp: undefined,
   mcpWorking: [],
   mcpPressError: undefined,
@@ -401,6 +409,8 @@ export type PanelAction =
   /** A permission card was answered; it comes off the list at once. */
   /** The Sign in button was pressed; the browser is being waited on. */
   | { kind: 'signInStarted' }
+  /** The red banner was closed by hand. */
+  | { kind: 'errorDismissed' }
   /** The warning that the sign-in is about to end was dismissed. */
   | { kind: 'signInEndingDismissed' }
   | { kind: 'permissionDecided'; requestId: string }
@@ -766,7 +776,11 @@ function fromHost(state: SessionUiState, message: HostToWebviewMessage): Session
       return patch(state, {
         sessions: message.sessions,
         archivedSessions: message.archived ?? [],
+        sessionGroups: message.groups ?? [],
       });
+    }
+    case 'bookmarks': {
+      return patch(state, { bookmarks: message.bookmarks });
     }
     case 'commands': {
       return patch(state, { commands: message.commands });
@@ -964,6 +978,9 @@ export function reducePanelState(state: SessionUiState, action: PanelAction): Se
       // the button goes from an offer to a statement of what is happening - a
       // browser tab is opening somewhere the panel cannot see.
       return patch(state, { signingIn: true });
+    }
+    case 'errorDismissed': {
+      return patch(state, { error: undefined, errorNeedsSignIn: false });
     }
     case 'signInEndingDismissed': {
       return patch(state, { signInEnding: undefined });

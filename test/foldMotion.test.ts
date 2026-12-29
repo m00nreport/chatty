@@ -222,6 +222,7 @@ describe('the reduced-motion override for each entrance', () => {
   const GRANTS = [
     '.stream-content > *:not(.turn-text):not(.asks)',
     '.stream-content > .turn-user:not(.asks)',
+    '.stream .ask',
     '.live-label',
     '.live-peek.is-arriving',
     '.plan-mark.is-drawn',

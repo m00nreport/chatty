@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { PlanProposal } from '../../../src/types';
 import { useCardFocus } from '../cardFocus';
+import { useLingering } from '../useLingering';
 import { Markdown } from './Markdown';
 
 type Props = {
@@ -20,14 +21,21 @@ export function PlanProposals({ proposals, onDecide }: Props) {
   const start = useRef<HTMLButtonElement>(null);
   useCardFocus(cards, () => start.current, proposals[0]?.requestId);
 
-  if (proposals.length === 0) {
+  const shown = useLingering(proposals, (proposal) => proposal.requestId);
+
+  if (shown.length === 0) {
     return null;
   }
+  const first = proposals[0]?.requestId;
 
   return (
     <div className="asks pinned" ref={cards}>
-      {proposals.map((proposal, index) => (
-        <div className="ask plan-proposal" key={proposal.requestId}>
+      {shown.map(({ item: proposal, leaving }) => (
+        <div
+          className={leaving ? 'ask plan-proposal is-leaving' : 'ask plan-proposal'}
+          key={proposal.requestId}
+          {...(leaving ? { inert: '' } : {})}
+        >
           <div className="ask-head">
             <span className="ask-tool">Plan</span>
             {proposal.agent && <span className="ask-agent">{proposal.agent}</span>}
@@ -49,7 +57,7 @@ export function PlanProposals({ proposals, onDecide }: Props) {
             </button>
             <button
               className="ask-allow"
-              ref={index === 0 ? start : undefined}
+              ref={proposal.requestId === first ? start : undefined}
               onClick={() => onDecide(proposal.requestId, true)}
               data-tooltip="Leave plan mode and start the work"
             >

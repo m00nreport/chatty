@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { waitingLine } from '../webview-ui/src/session/waiting';
+import { nextPauseOver, waitingLine } from '../webview-ui/src/session/waiting';
 
 const retry = (over: Record<string, unknown> = {}) => ({
   type: 'system',
@@ -17,7 +17,7 @@ describe('a retry, which is a pause and not a hang', () => {
   it('says which attempt this is and what went wrong', () => {
     const line = waitingLine(retry());
     expect(line?.text).toBe('Retrying after a server error, attempt 2 of 5');
-    expect(line?.label).toBe('Retrying');
+    expect(line?.label).toBe('Retrying, 2 of 5');
     expect(line?.title).toContain('Trying again in 8s');
     expect(line?.tone).toBe('quiet');
   });
@@ -209,6 +209,36 @@ describe('when a limit lifts, said in a way that survives a week', () => {
     );
     expect(line?.text).toContain('it resets on ');
     expect(line?.text).not.toContain(dayName(farOff));
+  });
+});
+
+describe('a pause, and the end of it', () => {
+  const starts = { type: 'stream_event', event: { type: 'message_start' } };
+
+  it('is a retry or a limit that is reached, not a limit that is close', () => {
+    expect(waitingLine(retry())).toMatchObject({ pause: true, retryMs: 8000 });
+    expect(waitingLine(limit({ status: 'rejected' }))?.pause).toBe(true);
+    expect(waitingLine(limit({ status: 'allowed_warning', utilization: 0.27 }))?.pause).toBeUndefined();
+  });
+
+  it('is over once the next request begins, and not before', () => {
+    let over = nextPauseOver(false, retry());
+    expect(over).toBe(false);
+    over = nextPauseOver(over, { type: 'system', subtype: 'status' });
+    expect(over).toBe(false);
+    over = nextPauseOver(over, starts);
+    expect(over).toBe(true);
+    // And the next one starts again.
+    expect(nextPauseOver(over, retry({ attempt: 3 }))).toBe(false);
+  });
+
+  it('is not ended or begun by a subagent', () => {
+    expect(nextPauseOver(false, { ...starts, parent_tool_use_id: 'a1' })).toBe(false);
+    expect(nextPauseOver(true, { ...retry(), parent_tool_use_id: 'a1' })).toBe(true);
+  });
+
+  it('is left alone by a warning that stops nothing', () => {
+    expect(nextPauseOver(true, limit({ status: 'allowed_warning', utilization: 0.9 }))).toBe(true);
   });
 });
 

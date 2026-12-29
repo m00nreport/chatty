@@ -134,6 +134,10 @@ describe('the accent tokens', () => {
     // the only colour on that card. Two classes because the base `.dot` would
     // otherwise win on source order.
     '.dot.peer-dot',
+    // What is on in the Settings menu: a switch's track and the lit rungs of
+    // the effort track. Neither has room for a word.
+    '.pick-switch.is-on',
+    '.pick-rung.is-lit',
   ]);
 
   it('never fills a button with the brand colour directly', () => {

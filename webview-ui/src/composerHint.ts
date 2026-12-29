@@ -30,6 +30,11 @@
 export const ASK = 'Ask Claude anything...';
 export const STEER = 'Send Claude a course correction...';
 export const PLAN = 'Plan mode - describe what to build';
+/** Under an opening screen whose own button comes first. */
+export const FIRST = {
+  signIn: 'Sign in above, then ask Claude anything',
+  install: 'Install Claude Code above, then ask Claude anything',
+} as const;
 
 export function composerHint(state: {
   planFirst: boolean;
@@ -37,7 +42,16 @@ export function composerHint(state: {
   busy: boolean;
   /** What the person will probably type next, greyed in for Tab or Right. */
   suggestion?: string;
+  /**
+   * What has to happen before a message can go anywhere. Said and not
+   * enforced: the box still takes one, because "not signed in" is what the CLI
+   * answered a moment ago and not a thing to lock somebody out over.
+   */
+  missing?: keyof typeof FIRST;
 }): { placeholder: string } {
+  if (state.missing) {
+    return { placeholder: FIRST[state.missing] };
+  }
   // Steering wins while a turn is running: what this message does to the turn
   // in flight is the more immediate fact, and plan mode applies to the turn
   // after it. Nothing is lost by that any more - the picker says plan mode is

@@ -149,9 +149,9 @@ describe('what a web fetch did', () => {
 
   // The row's summary already carries the url, so the meta must not repeat it.
   it('names the status only when it is not the boring one', () => {
-    expect(webResultLine(webResultFrom(fetchSidecar)!)).toBe('559 B - 2.0s');
+    expect(webResultLine(webResultFrom(fetchSidecar)!)).toBe('559 B · 2.0s');
     expect(webResultLine(webResultFrom({ ...fetchSidecar, code: 404 })!)).toBe(
-      '404 - 559 B - 2.0s'
+      '404 · 559 B · 2.0s'
     );
   });
 
@@ -209,7 +209,7 @@ describe('the line the row reads as', () => {
     const results = [{ content: [{ title: 'One', url: 'https://a.example/1' }] }];
     expect(webResultLine(webResultFrom({ query: 'x', results, searchCount: 1 })!)).toBe('1 source');
     expect(webResultLine(webResultFrom({ query: 'x', results, searchCount: 3 })!)).toBe(
-      '1 source - 3 searches'
+      '1 source · 3 searches'
     );
   });
 });

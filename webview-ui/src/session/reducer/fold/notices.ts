@@ -82,6 +82,8 @@ function drawWaiting(state: FoldState, line: WaitingLine): ContentItem {
     title: line.title,
     tone: line.tone,
     ...(line.busy ? { busy: true } : {}),
+    ...(line.pause ? { pause: true } : {}),
+    ...(line.retryMs ? { retryMs: line.retryMs } : {}),
   };
 }
 

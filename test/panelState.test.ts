@@ -818,6 +818,7 @@ describe('the dispatcher against the protocol', () => {
     { type: 'elicitationWithdrawn', requestId: 'e' },
     { type: 'fileMatches', token: 0, paths: [], recent: [] },
     { type: 'sessions', sessions: [] },
+    { type: 'bookmarks', bookmarks: [] },
     { type: 'mcpServers', reading: {} },
     { type: 'mcpPressed', name: 'docs' },
     { type: 'commands', commands: [] },
@@ -845,8 +846,8 @@ describe('the dispatcher against the protocol', () => {
     { type: 'radioState', radio: { on: true, playing: false, index: 0, count: 0, playsHere: false } },
   ];
 
-  it('handles all 62 declared message types', () => {
-    expect(new Set(everyMessage.map((message) => message.type)).size).toBe(62);
+  it('handles all 63 declared message types', () => {
+    expect(new Set(everyMessage.map((message) => message.type)).size).toBe(63);
     for (const message of everyMessage) {
       expect(() => reducePanelState(INITIAL_PANEL_STATE, host(message))).not.toThrow();
     }

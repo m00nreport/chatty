@@ -15,7 +15,7 @@ import { askText, explorerPaths } from './askCommand';
 import { createRemoteDevice } from './remoteDevice';
 import { startTerminalWatch } from './terminalWatch';
 import { setTelemetryEnabled } from './telemetryEnv';
-import { REMEMBERED_SETTINGS_KEY } from './sessionState';
+import { forNewTabs, modeFromBeforeAuto, REMEMBERED_SETTINGS_KEY, SESSION_SETTINGS_KEY } from './sessionState';
 import type { AskIntent } from './askCommand';
 import type { RememberedSettings } from './sessionState';
 
@@ -85,6 +85,15 @@ export function activate(context: vscode.ExtensionContext): void {
   // one of them reads VS Code's telemetry switch from here - see telemetryEnv.ts.
   setTelemetryEnabled(vscode.env.isTelemetryEnabled);
   context.subscriptions.push(vscode.env.onDidChangeTelemetryEnabled(setTelemetryEnabled));
+
+  // Before any panel reads its settings, a revived one included.
+  const before = modeFromBeforeAuto(
+    context.globalState.get(REMEMBERED_SETTINGS_KEY),
+    context.globalState.get(SESSION_SETTINGS_KEY)
+  );
+  if (before) {
+    void context.globalState.update(REMEMBERED_SETTINGS_KEY, forNewTabs(before));
+  }
 
   /**
    * Terminals, before anything else that could take time.
@@ -173,6 +182,9 @@ export function activate(context: vscode.ExtensionContext): void {
         }
       }
     ),
+    vscode.commands.registerCommand('claude-code-companion.groupSession', (session?: SessionPanel) => {
+      void (session ?? SessionPanel.active())?.group();
+    }),
     // createTreeView, not registerTreeDataProvider: only this form takes a
     // drag-and-drop controller, which is what makes the list a drop target.
     (() => {

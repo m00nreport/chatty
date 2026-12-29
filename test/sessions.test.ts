@@ -3,11 +3,36 @@ import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 
 const listSessionsMock = vi.fn();
+const getSessionInfoMock = vi.fn();
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   listSessions: (...args: unknown[]) => listSessionsMock(...args),
+  getSessionInfo: (...args: unknown[]) => getSessionInfoMock(...args),
 }));
 
 import { recentSessions, sessionLists, sessionTitle } from '../src/sessions';
+
+describe('sessions in a group', () => {
+  const marks = async () => ({}) as never;
+  const session = (sessionId: string, lastModified: number, more = {}) => ({ sessionId, firstPrompt: sessionId, lastModified, ...more });
+  const many = Array.from({ length: 30 }, (_, index) => session(`s${index}`, 1000 - index));
+
+  it('are listed beside the ten recent ones, however old', async () => {
+    listSessionsMock.mockResolvedValue(many);
+    getSessionInfoMock.mockImplementation(async (id: string) => (id === 'ancient' ? session('ancient', 1) : undefined));
+    const { recent } = await sessionLists('/some/dir', marks, new Set(), new Set(['s0', 's25', 'ancient', 'deleted']));
+    const ids = recent.map(({ sessionId }) => sessionId);
+    expect(ids).toEqual(['s0', ...Array.from({ length: 10 }, (_, index) => `s${index + 1}`), 's25', 'ancient']);
+    expect(getSessionInfoMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('are in the archive when they are archived, and one that cannot be read costs nothing else', async () => {
+    listSessionsMock.mockResolvedValue([session('a', 3, { archived: true }), session('b', 2)]);
+    getSessionInfoMock.mockRejectedValue(new Error('unreadable'));
+    const lists = await sessionLists('/some/dir', marks, new Set(), new Set(['a', 'gone']));
+    expect(lists.recent.map(({ sessionId }) => sessionId)).toEqual(['b']);
+    expect(lists.archived.map(({ sessionId }) => sessionId)).toEqual(['a']);
+  });
+});
 
 describe('recentSessions', () => {
   it('offers ten, so the list fits above the fold on a small screen', async () => {

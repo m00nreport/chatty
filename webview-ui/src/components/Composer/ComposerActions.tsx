@@ -26,6 +26,11 @@ type Props = {
    * "fix" this into agreement without reading `interrupt()` in `App.tsx`.
    */
   working: number;
+  /**
+   * Stop was pressed and the CLI has not answered yet. The button says so and
+   * stays pressable: a stop that got lost has to be possible to ask for again.
+   */
+  stopping: boolean;
   onInterrupt: () => void;
   /** Send at whatever priority the chosen mode implies. */
   onSend: () => void;
@@ -37,6 +42,7 @@ type Props = {
 export function ComposerActions({
   busy,
   working,
+  stopping,
   onInterrupt,
   onSend,
   disabled,
@@ -56,7 +62,7 @@ export function ComposerActions({
         >
           {/* Named when there are several, because "Stop" beside twenty
               running agents does not say whether it reaches them. */}
-          {working > 1 ? `Stop all (${working})` : 'Stop'}
+          {stopping ? 'Stopping' : working > 1 ? `Stop all (${working})` : 'Stop'}
         </button>
       )}
       {/* The hint sits on a wrapper because Send spends most of its life

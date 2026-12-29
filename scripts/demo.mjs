@@ -1,3 +1,4 @@
+import { DEMO_SETTINGS } from './demoSettings.mjs';
 import { THEMES } from './themes.mjs';
 
 /**
@@ -341,43 +342,7 @@ const PREVIEW_FILES = {
 /** The effort levels the CLI reports for every current model but Haiku 4.5. */
 const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
-/**
- * The settings a demo panel sits in, as one object the states vary.
- *
- * The panel REPLACES its whole settings object when one of these arrives, so
- * a state that lists the three fields it cares about silently unsets every
- * other switch. That is how the microphone button would vanish on a state
- * about plan mode - and how it did, before the two settings frames here were
- * built from one base.
- */
-/** Exported for the probes, so a setting added here reaches them too. */
-export const DEMO_SETTINGS = {
-  model: 'default',
-  outputStyle: 'default',
-  effort: 'high',
-  permissionMode: 'acceptEdits',
-  sendMode: 'steer',
-  compactWindow: 'auto',
-  liveView: 'one',
-  planFirst: false,
-  showActivity: true,
-  planning: true,
-  showCost: true,
-  showTokens: true,
-  showContext: true,
-  showPlanLimits: false,
-  expandTools: false,
-  workWindow: true,
-  microphone: false,
-  terminals: true,
-  filePreviews: true,
-  showRemote: true,
-  showPlace: true,
-  promptSuggestions: true,
-  subagentProgress: true,
-  codeMode: false,
-  agentTeams: false,
-};
+export { DEMO_SETTINGS };
 
 const settingsFrame = (overrides) => ({
   type: 'settings',
@@ -824,7 +789,7 @@ const STATES = {
         message: {
           content:
             '<vscode-terminal-finished>\n' +
-            '`npm run test:upload` finished in VS Code terminal [4] - exit 1. It was started earlier with run_in_terminal - by this session or by one of its subagents - and was reported as still running at the time. Nothing new was started. Only the end of its output is below; read_terminal with id 4 reads more of it.\n' +
+            '`npm run test:upload` finished in VS Code terminal [4] - exit 1.\nIt was started earlier with run_in_terminal - by this session or by one of its subagents - and was reported as still running at the time. Nothing new was started. Only the end of its output is below; read_terminal with id 4 reads more of it.\n' +
             '(this is the most recent part of the output only, not all of it)\n\n' +
             '  2 failing\n\n  attachmentStore > signs a PUT the bucket accepts\n    AssertionError: expected 403 to be 200\n' +
             '</vscode-terminal-finished>',
@@ -1738,6 +1703,31 @@ const STATES = {
     },
   ],
 
+  /** Three fences: two that are drawn, and one no Mermaid can read, which stays code. */
+  diagrams: [
+    {
+      type: 'sdkMessage',
+      payload: {
+        type: 'assistant',
+        parent_tool_use_id: null,
+        message: {
+          content: [
+            {
+              type: 'text',
+              text:
+                'The part goes out without its length, so the server holds the whole file:\n\n' +
+                '```mermaid\nflowchart LR\n  A[Client sends a part] --> B{Has a length?}\n  B -->|Yes| C[Streamed to storage]\n  B -->|No| D[Held in memory]\n  D --> E[(1.9 GB)]\n```\n\n' +
+                'And the order of the calls:\n\n' +
+                '```mermaid\nsequenceDiagram\n  participant C as Client\n  participant S as Server\n  participant B as Bucket\n  C->>S: POST /uploads\n  S-->>C: presigned URL\n  C->>B: PUT part, content-length set\n  B-->>C: 200\n```\n\n' +
+                'This one has a typo in it, so its source is all there is to show:\n\n' +
+                '```mermaid\nflowchart LR\n  A[Never closed --> B\n```',
+            },
+          ],
+        },
+      },
+    },
+  ],
+
   /** Files a turn changed, as the rows that open to their diffs. */
   edits: [
     {
@@ -1814,7 +1804,8 @@ const STATES = {
               type: 'tool_result',
               tool_use_id: 'e3',
               is_error: true,
-              content: 'The user denied this. Do not retry it.',
+              content:
+                '<tool_use_error>File has been modified since read, either by the user or by a linter. Read it again before attempting to write it.</tool_use_error>',
             },
           ],
         },
@@ -3135,6 +3126,12 @@ const FAKE_ARCHIVED = [
   { sessionId: 'demo-a3', summary: 'Trying out a dark chart palette', lastModified: Date.now() - 31 * 86_400_000 },
 ];
 
+/** Two of the reader's own groups, the second left folded. Their rows leave the recent list. */
+const FAKE_GROUPS = [
+  { id: 'demo-g1', name: 'Uploads', sessions: ['demo-1', 'demo-3'] },
+  { id: 'demo-g2', name: 'Release 2.0', closed: true, sessions: ['demo-10', 'demo-6', 'demo-7'] },
+];
+
 const turnStarts = { type: 'sdkMessage', payload: { type: 'system', subtype: 'init' } };
 // A user frame: a prompt as a string, or a tool's answer as content blocks.
 const fromUser = (content) => ({
@@ -3227,7 +3224,9 @@ export const FACES = {
     fromUser('Run the unit tests'),
     called('demo-face-bash', 'Bash', { command: 'npm run test:unit' }),
   ],
-  Working: [
+  // The wait after a call, which is the wait before the first word too and
+  // says so. Its own preset because it was "Working" until 2026-12-29.
+  'After a tool': [
     turnStarts,
     fromUser('Tidy the upload client'),
     called('demo-face-read', 'Read', { file_path: 'src/upload.ts' }),
@@ -3236,6 +3235,57 @@ export const FACES = {
     ]),
   ],
   'Waiting for Claude': [turnStarts, fromUser('What changed in the upload client this week?')],
+  'Three reads at once': [
+    turnStarts,
+    fromUser('Compare the three upload clients'),
+    called('demo-face-r1', 'Read', { file_path: 'src/upload/web.ts' }),
+    called('demo-face-r2', 'Read', { file_path: 'src/upload/mobile.ts' }),
+    called('demo-face-r3', 'Read', { file_path: 'src/upload/cli.ts' }),
+  ],
+  // The two moments the reader owes something: the strip says so, and a click
+  // on it goes to the card.
+  'Needs permission': [
+    turnStarts,
+    fromUser('Run the unit tests'),
+    called('demo-face-ask', 'Bash', { command: 'npm run test:unit -- attachments' }),
+    STATES.permission[0],
+  ],
+  'Needs an answer': [
+    turnStarts,
+    fromUser('Move the upload to a presigned PUT'),
+    called('demo-face-question', 'AskUserQuestion', { questions: [] }),
+    ...STATES.questions,
+  ],
+  Retrying: [
+    turnStarts,
+    fromUser('Summarise the upload client'),
+    {
+      type: 'sdkMessage',
+      payload: {
+        type: 'system',
+        subtype: 'api_retry',
+        parent_tool_use_id: null,
+        attempt: 3,
+        max_retries: 10,
+        retry_delay_ms: 20_000,
+        error_status: 529,
+      },
+    },
+  ],
+  // The pin counts the subagent; the strip goes on about Claude itself.
+  'Subagent in the background': [
+    turnStarts,
+    fromUser('Map the upload path, and start on the client meanwhile'),
+    called('demo-face-bg', 'Agent', {
+      subagent_type: 'Explore',
+      description: 'map the ingest upload path',
+      run_in_background: true,
+    }),
+    streamed({
+      type: 'content_block_delta',
+      delta: { type: 'text_delta', text: 'While that runs, I am starting on the client:' },
+    }),
+  ],
   Reopening: [{ type: 'restoring' }],
 };
 
@@ -3273,6 +3323,7 @@ export function demoScript() {
   // console rather than by reading, because the throw is silent from outside.
   const FAKE_SESSIONS = ${JSON.stringify(FAKE_SESSIONS)};
   const FAKE_ARCHIVED = ${JSON.stringify(FAKE_ARCHIVED)};
+  const FAKE_GROUPS = ${JSON.stringify(FAKE_GROUPS)};
   const FACES = ${JSON.stringify(FACES)};
   const PREVIEW_FILES = ${JSON.stringify(PREVIEW_FILES)};
   // The same trap again, 2026-10-18: the model catalogue below reads this,
@@ -3489,6 +3540,7 @@ export function demoScript() {
       // and no fold - with the memory still on its way to the top of the
       // transcript as soon as anything is said.
       const withMemory = localStorage.getItem('demo-history') === 'memory';
+      const groups = localStorage.getItem('demo-history') === 'groups' ? FAKE_GROUPS : [];
       const firstTab = {
         missing: STATES.claudeMissing[0],
         signin: STATES.needsSignIn[0],
@@ -3499,7 +3551,7 @@ export function demoScript() {
         post(firstTab);
         return;
       }
-      post({ type: 'sessions', sessions: FAKE_SESSIONS, archived: FAKE_ARCHIVED });
+      post({ type: 'sessions', sessions: FAKE_SESSIONS, archived: FAKE_ARCHIVED, groups });
       if (withMemory) {
         for (const frame of STATES.memoryLoaded) {
           post(frame);
@@ -3553,6 +3605,18 @@ export function demoScript() {
   heading('Transcript');
   add('Web search', () => STATES.websearch.forEach(post));
   add('Edits', () => STATES.edits.forEach(post));
+  add('Diagrams', () => STATES.diagrams.forEach(post));
+  add('Bookmarks', () => {
+    // The panel names a reply by its words, so the list is made the way a
+    // reader makes it: the chips are pressed, and what they ask comes back.
+    const before = window.__toHost.length;
+    [...document.querySelectorAll('.turn-actions .turn-copy')]
+      .filter((chip) => chip.textContent === 'Bookmark')
+      .slice(0, 4)
+      .forEach((chip) => chip.click());
+    const asked = window.__toHost.slice(before).filter((message) => message.type === 'setBookmark');
+    post({ type: 'bookmarks', bookmarks: asked.map((message) => message.bookmark) });
+  });
   add('Quoted draft', () => STATES.quotedDraft.forEach(post));
   add('Reply quote', () => STATES.replyQuote.forEach(post));
   add('Radio', () => STATES.radio.forEach(post));
@@ -4051,6 +4115,10 @@ export function demoScript() {
   add('Reload', () => location.reload());
   // A one-shot flag read by start() on the next load, same idiom as the
   // theme choice - the empty state is otherwise unreachable here.
+  add('History in groups', () => {
+    localStorage.setItem('demo-history', 'groups');
+    location.reload();
+  });
   add('History', () => {
     localStorage.setItem('demo-history', '1');
     location.reload();

@@ -7,8 +7,8 @@
  * anything outside the workspace**. Editing files inside the project is not in
  * that class any more - agentic work edits directly, and a dialog on every
  * edit only teaches people to click through it, which is how the prompt stops
- * being read at all. `acceptEdits` expresses exactly that split, which is why
- * it is the default now that there is a dialog behind it.
+ * being read at all. `acceptEdits` expresses exactly that split. In `auto`,
+ * which a fresh install starts in, a second model answers most of these.
  */
 
 import { withoutBidiControls } from './filePaths';

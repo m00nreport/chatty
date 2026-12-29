@@ -213,12 +213,12 @@ describe('the background commands still running', () => {
 
 describe('what the live strip says about a background command', () => {
   it('names it while the call is being made', () => {
-    expect(describeActivity(buildSessionView([call('Bash', LOOP)])).label).toBe('Running Bash');
+    expect(describeActivity(buildSessionView([call('Bash', LOOP)])).label).toBe('Running a command');
   });
 
   it('stops naming it once it runs on as a task beside the turn', () => {
     const view = buildSessionView([call('Bash', LOOP), started(), launched()]);
-    expect(describeActivity(view).label).not.toBe('Running Bash');
+    expect(describeActivity(view).label).not.toBe('Running a command');
   });
 });
 

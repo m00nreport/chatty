@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { PermissionDecision, PermissionRequest } from '../../../src/types';
 import { friendlyToolName } from '../../../src/toolNames';
 import { useCardFocus } from '../cardFocus';
+import { useLingering } from '../useLingering';
 import { AskDetail } from './AskDetail';
 
 type Props = {
@@ -28,14 +29,23 @@ export function PermissionPrompt({ requests, onDecide }: Props) {
   // be approvable by a stray Enter. Never while a message is being typed.
   useCardFocus(cardsRef, () => (requests[0]?.defaultToNo ? denyRef : allowRef).current, requests[0]?.requestId);
 
-  if (requests.length === 0) {
+  const shown = useLingering(requests, (request) => request.requestId);
+
+  if (shown.length === 0) {
     return null;
   }
+  const first = requests[0]?.requestId;
 
   return (
     <div className="asks pinned" ref={cardsRef}>
-      {requests.map((request, index) => (
-        <div className="ask" key={request.requestId}>
+      {shown.map(({ item: request, leaving }) => (
+        <div
+          className={leaving ? 'ask is-leaving' : 'ask'}
+          key={request.requestId}
+          // Answered: it takes no click and gives the keyboard back at once.
+          // Spread, because React 18 has no `inert` in its types.
+          {...(leaving ? { inert: '' } : {})}
+        >
           <div className="ask-head">
             <span className="ask-tool">{friendlyToolName(request.toolName)}</span>
             {request.agent && <span className="ask-agent">{request.agent}</span>}
@@ -55,7 +65,7 @@ export function PermissionPrompt({ requests, onDecide }: Props) {
           <div className="ask-actions">
             <button
               className="ask-deny"
-              ref={index === 0 ? denyRef : undefined}
+              ref={request.requestId === first ? denyRef : undefined}
               onClick={() => onDecide(request.requestId, 'deny')}
               data-tooltip="Say no. Claude will try another way."
             >
@@ -74,7 +84,7 @@ export function PermissionPrompt({ requests, onDecide }: Props) {
             )}
             <button
               className="ask-allow"
-              ref={index === 0 ? allowRef : undefined}
+              ref={request.requestId === first ? allowRef : undefined}
               onClick={() => onDecide(request.requestId, 'once')}
             >
               Allow once

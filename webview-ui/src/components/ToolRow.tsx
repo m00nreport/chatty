@@ -217,7 +217,7 @@ export function ToolGroup({ tools }: { tools: ToolItem[] }) {
           is sized for one-line rows. */}
       <summary className="tool-line">
         <span className="caret" aria-hidden="true" />
-        <span className="tool-summary">{parts.join(' - ')}</span>
+        <span className="tool-summary">{parts.join(' · ')}</span>
         {/* Before the Stops, or it would push them aside as the row is
             pointed at and take a click meant for one. */}
         <BackgroundButton

@@ -15,6 +15,7 @@
  * changes what it shows is the same on every width.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { reducedMotion } from '../../reducedMotion';
 import type { ReactNode } from 'react';
 import { Chevron } from '../Chevron';
 import { PickOptionRow } from './PickOptionRow';
@@ -28,10 +29,6 @@ export type { PickLevel, PickLevels, PickOption, PickSubmenu } from './types';
 
 /** Which way the rows slid in, so the new list arrives from the right side. */
 type Motion = 'deeper' | 'back';
-
-function reducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-}
 
 /**
  * A settings menu that opens UPWARD. The panel sits at the bottom of the
@@ -93,6 +90,8 @@ export function Pick({
   /** What is typed in the open list's search box. */
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLSpanElement>(null);
+  /** The menu is being closed from the keyboard, so focus has to go somewhere. */
+  const byKeyboard = useRef(false);
   const popupRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   /** The popup's height just before its list changed, to grow or shrink from. */
@@ -120,6 +119,16 @@ export function Pick({
       popupRef.current?.focus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Back to the button that opened it. The popup held focus and is gone, so
+  // without this the next key went to nothing at all: Escape in Settings left
+  // focus on the page. Only for the keyboard - a click has its own target.
+  useLayoutEffect(() => {
+    if (!open && byKeyboard.current) {
+      byKeyboard.current = false;
+      rootRef.current?.querySelector<HTMLElement>('button')?.focus();
+    }
   }, [open]);
 
   // A closed menu starts over: no list open, from the top level.
@@ -162,7 +171,7 @@ export function Pick({
     }
     popup.style.height = `${from}px`;
     popup.getBoundingClientRect();
-    popup.style.transition = 'height 180ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+    popup.style.transition = 'height var(--motion) var(--ease)';
     popup.style.height = `${to}px`;
     const settle = () => {
       popup.style.height = '';
@@ -260,10 +269,16 @@ export function Pick({
     entries,
     active,
     setActive,
-    choose,
+    choose: (row) => {
+      byKeyboard.current = row.kind === 'choice';
+      choose(row);
+    },
     inList: sub !== undefined,
     back: () => show(undefined),
-    close: () => setOpen(false),
+    close: () => {
+      byKeyboard.current = true;
+      setOpen(false);
+    },
   });
 
   // Only a list with something other than choices has a footer: a choice

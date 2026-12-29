@@ -104,7 +104,7 @@ describe('the second review of 6098ac5..HEAD', () => {
   });
 
   it('says a folded window still has a call running', () => {
-    expect(workSummary([call('t1'), call('t2', 'running')] as WorkItem[], new Set(['t2']))).toBe('Ran 2 commands - 1 running');
+    expect(workSummary([call('t1'), call('t2', 'running')] as WorkItem[], new Set(['t2']))).toBe('Ran 2 commands · 1 running');
   });
 
   it('counts blocks again when the grouping changes', () => {

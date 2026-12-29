@@ -234,6 +234,40 @@ export type RememberedSettings = Pick<
 export const REMEMBERED_SETTINGS_KEY = 'claudeCodeCompanion.sessionSettings';
 
 /**
+ * Each conversation's own choices, keyed by session id.
+ *
+ * Reported 2026-08-28: pick Opus in one tab, Haiku in another, reload the
+ * window, and BOTH tabs came back on Haiku. With a single stored entry every
+ * panel wrote it and every panel read it back, so the last choice made
+ * anywhere silently re-pointed conversations that were never asked about.
+ *
+ * A tab is a conversation, and the model it is being held with belongs to it.
+ * So this is consulted after the global one and wins where it has an answer.
+ */
+export const SESSION_SETTINGS_KEY = 'claudeCodeCompanion.settingsBySession';
+
+/**
+ * What to store for somebody who used the panel before Auto became the
+ * default (2026-12-29), so that an update does not widen what Claude may do
+ * without asking. Nothing for a new install, and nothing once a mode is stored.
+ *
+ * The last choice is written only when something in the menus is changed, so
+ * a person who never touched them has none, and ran in "Ask for commands"
+ * because it was the default. What they do have is their sessions' settings,
+ * written with every new session. A new install has those too from its first
+ * session on, all of them in `auto`, which is how the two are told apart.
+ */
+export function modeFromBeforeAuto(remembered: unknown, bySession: unknown): Partial<RememberedSettings> | undefined {
+  const modeOf = (settings: unknown) => (settings as Partial<RememberedSettings> | null | undefined)?.permissionMode;
+  if (modeOf(remembered)) {
+    return undefined;
+  }
+  const sessions = bySession && typeof bySession === 'object' ? Object.values(bySession) : [];
+  const usedBefore = Boolean(remembered) || sessions.some((settings) => modeOf(settings) !== 'auto');
+  return usedBefore ? { ...(remembered as Partial<RememberedSettings> | undefined), permissionMode: 'acceptEdits' } : undefined;
+}
+
+/**
  * Everything the composer offers, including the permission mode.
  *
  * The permission mode is remembered like the model and the effort: the choice
@@ -266,7 +300,7 @@ export function rememberable(settings: SessionSettings): RememberedSettings {
  * only sign would be a figure on the menu's row. The tab that had it keeps
  * it: its own entry under the session id is written whole.
  */
-export function forNewTabs(settings: RememberedSettings): RememberedSettings {
+export function forNewTabs<T extends Partial<RememberedSettings>>(settings: T): T {
   return { ...settings, fastMode: false };
 }
 

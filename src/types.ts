@@ -2,6 +2,8 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { PeerFrame } from './peerMessages';
 import type { WorkflowAgentChunk } from './workflowAgentTranscript';
 import type { PlanItem } from './planTool';
+import type { Bookmark } from './bookmarks';
+import type { GroupAction, SessionGroup } from './sessionGroups';
 import type { StepStats } from './planStats';
 import type { ActiveFile } from './activeSelection';
 import type { FilePreviewResult } from './filePreview';
@@ -43,8 +45,9 @@ export const EFFORT_CHOICES = [...EFFORT_LEVELS, 'ultracode'] as const;
 export type Effort = (typeof EFFORT_CHOICES)[number];
 
 /**
- * What tools may do without asking. Default first: the split the permission
- * dialog exists to serve.
+ * What tools may do without asking, in the order of the menu. In `auto` a
+ * model checks each action in the user's place, so the permission dialog comes
+ * up rarely; it is what a fresh install starts in (`defaultSettings`).
  *
  * `plan` is deliberately NOT here. It is a way of working, not a permission -
  * and putting it in this menu made choosing it throw away the answer to a
@@ -52,7 +55,7 @@ export type Effort = (typeof EFFORT_CHOICES)[number];
  * chosen before. It is a switch in Settings instead, and this stays the answer
  * for when the planning is over.
  */
-export const PERMISSION_MODES = ['acceptEdits', 'dontAsk', 'bypassPermissions'] as const;
+export const PERMISSION_MODES = ['acceptEdits', 'dontAsk', 'auto', 'bypassPermissions'] as const;
 export type PermissionChoice = (typeof PERMISSION_MODES)[number] | 'plan';
 
 /** One past session, as the history list shows it. */
@@ -1157,9 +1160,12 @@ export type HostToWebviewMessage =
   | { type: 'fileMatches'; token: number; paths: string[]; recent: string[] }
   /**
    * Past sessions in this workspace, newest first. `archived` is the folded
-   * section under them; absent means none.
+   * section under them; absent means none. `groups` are the reader's own: a
+   * session named by one is in `sessions` too and is drawn under the group.
    */
-  | { type: 'sessions'; sessions: SessionSummary[]; archived?: SessionSummary[] }
+  | { type: 'sessions'; sessions: SessionSummary[]; archived?: SessionSummary[]; groups?: SessionGroup[] }
+  /** The replies of this session its reader bookmarked. */
+  | { type: 'bookmarks'; bookmarks: Bookmark[] }
   /** What the `/mcp` card shows; sent again while a server is connecting. */
   | { type: 'mcpServers'; reading: McpReading }
   /**
@@ -1524,6 +1530,12 @@ export type WebviewToHostMessage =
    * the mark in a file beside the transcript, which it leaves untouched.
    */
   | { type: 'archiveSession'; sessionId: string; archived: boolean }
+  /** Put a past session into a group, or take it out: the host asks which. */
+  | { type: 'groupSession'; sessionId: string }
+  /** One of a group's own buttons, or its fold. */
+  | { type: 'sessionGroup'; id: string; action: GroupAction }
+  /** Bookmark a reply of this session, or take its bookmark away. Answered with `bookmarks`. */
+  | { type: 'setBookmark'; bookmark: Bookmark; on: boolean }
   /**
    * The `/mcp` card: read the servers, or press one of a row's buttons.
    * Typed `/mcp` never reaches the CLI, whose headless answer is one line of

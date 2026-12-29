@@ -49,33 +49,22 @@ export function agentFacts(
   displayName: DisplayName = () => undefined
 ): string[] {
   const toolCount = node.items.filter((item) => item.kind === 'tool').length;
+  // In the order they are worth keeping: a narrow row is cut from the end, and
+  // how long it has run says more than which model runs it.
   const facts = [statusWord(node.status)];
-  // Only ever present when the dispatch explicitly overrode the model - see
-  // AgentNode.model. Absent means "inherited the session default", not
-  // "unknown", so there is nothing to show in that case. Effort likewise.
+  if (node.usage) {
+    facts.push(describeSpan(node.usage.durationMs));
+    facts.push(`${formatTokens(node.usage.tokens)} tokens`);
+  }
+  if (toolCount > 0) {
+    facts.push(plural(toolCount, 'tool call'));
+  }
   if (node.model) {
     facts.push(displayName(node.model) ?? node.model);
   }
   if (node.effort) {
     facts.push(`${effortLabel(node.effort).toLowerCase()} effort`);
   }
-  if (toolCount > 0) {
-    facts.push(plural(toolCount, 'tool call'));
-  }
-  // From task_progress.usage while running, task_notification.usage once
-  // settled - see AgentNode.usage. Absent until the first one arrives. The
-  // live reading does NOT need `agentProgressSummaries`, which this comment
-  // used to say: with it off the frames still carry usage (12 of 12,
-  // `scripts/probe-agent-summaries.mjs --off`), and only the line of words
-  // goes.
-  if (node.usage) {
-    facts.push(`${formatTokens(node.usage.tokens)} tokens`);
-    facts.push(describeSpan(node.usage.durationMs));
-  }
-  // A collapsed row only ever showed its OWN tool count - a subagent that
-  // quietly spawned a fan-out of its own looked no different from one with
-  // nothing running inside it. Matches the official CLI's own "(+N)" badge
-  // for a subagent-panel row that still has descendants.
   const descendants = countDescendants(node);
   if (descendants > 0) {
     facts.push(`(+${descendants})`);
@@ -143,7 +132,7 @@ export function AgentBlock({
           </span>
         )}
         <span className="agent-meta">
-          {node.subagentType} - {facts.join(' - ')}
+          {[facts[0], node.subagentType, ...facts.slice(1)].join(' · ')}
         </span>
         {node.status === 'running' && node.movable && <BackgroundButton toolUseIds={[node.id]} what="this subagent" />}
         {node.status === 'running' && node.taskId && (

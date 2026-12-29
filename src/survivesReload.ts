@@ -184,6 +184,20 @@ export const INVENTED_STATE: readonly InventedState[] = [
     why: 'The plan is rebuilt from the transcript on every reopen and a dismissal can never be in it, so without this the pin came straight back after a reload. Reported 2026-08-28 and the reason this file exists.',
   },
   {
+    name: 'claudeCodeCompanion.sessionGroups',
+    what: 'The groups the reader sorted past sessions into: names, which are folded, and whose sessions are whose.',
+    keptIn: { where: 'workspaceState', key: 'claudeCodeCompanion.sessionGroups' },
+    survives: true,
+    why: 'Sorting is work somebody did, and the CLI has no notion of a group to keep it in. Per workspace because the list of past sessions is.',
+  },
+  {
+    name: 'claudeCodeCompanion.bookmarks',
+    what: 'The replies each session’s reader bookmarked: a name made from the words, and their first line.',
+    keptIn: { where: 'globalState', key: 'claudeCodeCompanion.bookmarks' },
+    survives: true,
+    why: 'To be found again later is the whole of what a bookmark is for, and the transcript has nowhere to say one was made. Named by the words of the reply, because its place in the list is counted anew by every fold. Global because a session id is, and the same session can be reopened from another window.',
+  },
+  {
     name: 'claudeCodeCompanion.idleCompactions',
     what: 'Which compaction boundaries the panel started because the session sat idle, per session.',
     keptIn: { where: 'globalState', key: 'claudeCodeCompanion.idleCompactions' },
