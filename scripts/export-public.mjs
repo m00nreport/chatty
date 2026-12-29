@@ -43,6 +43,7 @@ export const GOES = [
   'DEVELOPING.md',
   'LICENSE',
   'README.md',
+  'SECURITY.md',
   'THIRD-PARTY-NOTICES.txt',
   'esbuild.js',
   'licenses/',
@@ -53,6 +54,7 @@ export const GOES = [
   'package-lock.json',
   'package.json',
   'public/',
+  'scripts/compare-package.mjs',
   'scripts/demo.mjs',
   'scripts/dev.mjs',
   'scripts/export-public.mjs',
@@ -213,7 +215,9 @@ export function scanFile(file, text) {
   return [...new Set(lines.flatMap((line, index) => readings(line).flatMap((reading) => scanLine(file, `${file}:${index}`, reading))))];
 }
 
-function scanLine(file, at, line) {
+function scanLine(file, at, whole) {
+  // A workflow names the exact commit of what it runs, which is as long as a key.
+  const line = file.startsWith('.github/workflows/') ? whole.replace(/(uses: [\w./-]+@)[0-9a-f]{40}\b/, '$1') : whole;
   // The lock file is nothing but hashes, and the licences name their authors,
   // which is what they are there for.
   const secrets = file === 'package-lock.json' ? [] : SECRETS.filter(([, pattern]) => pattern.test(line)).map(([what]) => what);

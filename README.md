@@ -4,6 +4,8 @@
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=m00nreport.claude-code-companion-vscode"><img src="https://vsmarketplacebadges.dev/version/m00nreport.claude-code-companion-vscode.svg?style=flat-square&color=ff9a8b&label=marketplace" alt="Marketplace version"></a>
+  <a href="https://github.com/m00nreport/chatty/actions/workflows/check.yml"><img src="https://github.com/m00nreport/chatty/actions/workflows/check.yml/badge.svg?branch=main" alt="Checks on Linux, Windows and macOS"></a>
+  <a href="https://github.com/m00nreport/chatty/actions/workflows/package.yml"><img src="https://github.com/m00nreport/chatty/actions/workflows/package.yml/badge.svg" alt="Store package matches source"></a>
   <img src="https://img.shields.io/badge/license-MIT-brightgreen?style=flat-square" alt="MIT licence">
   <img src="https://img.shields.io/badge/VS%20Code-1.93%2B-blue?style=flat-square" alt="Requires VS Code 1.93 or newer">
 </p>
@@ -428,6 +430,10 @@ open the same folder again, until you switch it off.
 
 The source is on [GitHub](https://github.com/m00nreport/chatty),
 so everything above can be checked. That is also the place for a bug or an idea.
+What the stores give you is that source and nothing else: GitHub builds every
+version from it again and compares the two, file by file.
+[SECURITY.md](https://github.com/m00nreport/chatty/blob/main/SECURITY.md) says how
+to do the same yourself, and how to report a problem.
 
 Chatty's own code is under the MIT licence. It does not cover the Claude Agent
 SDK, which comes under

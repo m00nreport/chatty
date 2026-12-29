@@ -1,0 +1,38 @@
+# Builds the newest version from the source here and compares it, file by file,
+# with the package the Marketplace and Open VSX give people.
+name: Store package matches source
+
+on:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'm00nreport/chatty'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The version's own source, beside the script that does the comparing.
+      - name: Build the newest version
+        run: |
+          version="$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
+          echo "Building $version"
+          git worktree add ../version "$version"
+          cd ../version
+          npm ci --ignore-scripts
+          npm run package
+      - name: Compare it with both stores
+        run: node scripts/compare-package.mjs ../version/*.vsix

@@ -8,8 +8,8 @@ Open an [issue](https://github.com/m00nreport/chatty/issues/new/choose). For a
 bug, the most useful things are your Chatty version, your system, and the steps
 that lead to it. Please remove anything private from logs and screenshots.
 
-A security problem is better reported in private: **Security > Report a
-vulnerability** on this repository.
+A security problem is better reported in private, as [SECURITY.md](SECURITY.md)
+says.
 
 ## A pull request
 
@@ -20,6 +20,9 @@ vulnerability** on this repository.
 [DEVELOPING.md](DEVELOPING.md) says how to build, run and test. Before you send
 it, please check that `npm run typecheck`, `npm run build` and `npm test` pass,
 and add a test for what you changed where one is possible.
+
+GitHub then runs the same on Linux, Windows and macOS. It starts only after we
+have looked at the change, so it can take a while before you see a result.
 
 **How it gets merged.** We work in a repository of our own and copy the source
 here with every release. So a pull request is not merged with the button: we

@@ -109,6 +109,13 @@ describe('the scan', () => {
     expect(() => readable('test/fixtures/a.bin', hidden)).toThrow('cannot be scanned');
   });
 
+  it('knows the commit a workflow pins from a key', () => {
+    const commit = '3d3c42e5aac5ba80'.repeat(3).slice(0, 40);
+    expect(scanFile('.github/workflows/a.yml', `- uses: actions/checkout@${commit} # v7`)).toEqual([]);
+    expect(scanFile('.github/workflows/a.yml', `key: ${commit}`)).toHaveLength(1);
+    expect(scanFile('src/a.ts', `uses: actions/checkout@${commit}`)).toHaveLength(1);
+  });
+
   it('reads the words of a GIF and not its pictures', () => {
     const address = join('somebody', '@', 'gmail.com');
     const block = (text: string) => `${String.fromCharCode(text.length)}${text}\u0000`;
