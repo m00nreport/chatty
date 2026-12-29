@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.17
+
+### Fixed
+
+- Some code blocks could freeze the panel for several seconds.
+- Two known vulnerabilities in the library dictation uses to connect to Deepgram.
+
 ## 0.8.16
 
 ### Fixed
