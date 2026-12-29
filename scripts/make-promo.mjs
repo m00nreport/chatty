@@ -296,8 +296,8 @@ const html = (url, film) => `<!doctype html><meta charset="utf-8"><style>
   iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
 </style>
 ${film.loop ? '' : `<div class="layer" id="intro">${svg('hello')}
-  <div class="big" style="left:0;right:0;top:300px;text-align:center;font-size:58px"><span id="q1">See what Claude Code is doing.</span></div>
-  <div class="big" style="left:0;right:0;top:376px;text-align:center;font-size:58px"><span id="q2">Right inside VS Code.</span></div>
+  <div class="big" style="left:0;right:0;top:300px;text-align:center;font-size:54px"><span id="q1">More than the official extension</span></div>
+  <div class="big" style="left:0;right:0;top:376px;text-align:center;font-size:54px"><span id="q2">for Claude Code in VS Code.</span></div>
 </div>`}
 ${film.scenes
   .map(

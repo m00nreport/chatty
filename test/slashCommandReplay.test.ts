@@ -97,4 +97,16 @@ describe('a slash command replayed from a stored transcript', () => {
     expect(slashCommandText('<command-name>/model')).toBe('');
     expect(slashCommandText('<command-message>model</command-message>')).toBe('');
   });
+
+  it('answers at once for a message made to be slow', () => {
+    // One regular expression over all of it tried every way to pair the tags:
+    // 25 repeats took a second, and each one more took twice as long.
+    const began = performance.now();
+    expect(slashCommandText(`<command-name>${'</command-args><command-name>'.repeat(5_000)}x`)).toBe('');
+    expect(slashCommandText(`${'<command-name>/a</command-name>'.repeat(5_000)}x`)).toBe('');
+    // And one that is well made, whose arguments are openings that never close.
+    expect(slashCommandText(`<command-args>${'<command-name>'.repeat(20_000)}</command-args>`)).toBe('');
+    expect(slashCommandText(`<command-message>${'<command-args>'.repeat(20_000)}</command-message><command-name>/x</command-name>`)).toBe('/x');
+    expect(performance.now() - began).toBeLessThan(200);
+  });
 });

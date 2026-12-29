@@ -5,6 +5,9 @@ import {
   isSignedOut,
   parseAuthStatus,
   signInThroughTerminal,
+  SIGNED_OUT_MESSAGE,
+  startedSignedOut,
+  statusOutput,
   SIGN_IN_NOT_FINISHED_MESSAGE,
   SIGN_IN_TIMED_OUT_MESSAGE,
 } from '../src/claudeAuth';
@@ -105,6 +108,21 @@ describe('isAuthFailure', () => {
   });
 });
 
+// Measured 2026-12-28: signed out, `claude auth status --json` prints its answer
+// AND exits 1. Taking the exit code for a failure threw the answer away, so
+// `isSignedOut` could never say yes.
+describe('what `claude auth status` printed', () => {
+  const exited1 = new Error('Command failed: claude auth status --json');
+
+  it('is its answer even when it exits with an error', () => {
+    expect(statusOutput(exited1, '{"loggedIn":false}')).toBe('{"loggedIn":false}');
+  });
+
+  it('is a failure when it printed nothing', () => {
+    expect(() => statusOutput(exited1, ' \n')).toThrow(exited1);
+  });
+});
+
 describe('isSignedOut', () => {
   it('is true only when the CLI says so in as many words', async () => {
     expect(await isSignedOut('/claude', async () => '{"loggedIn":false}')).toBe(true);
@@ -130,6 +148,43 @@ describe('isSignedOut', () => {
     const run = vi.fn();
     expect(await isSignedOut(undefined, run)).toBe(false);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('the banner over an answer that was refused for want of a sign-in', () => {
+  // The CLI tags both the same way: a login that ran out, and an account that
+  // never signed in here (measured 2026-12-28 with an empty config folder: "Not
+  // logged in"). So the banner says only what is true of both.
+  it('does not tell someone who never signed in that a sign-in expired', () => {
+    expect(SIGNED_OUT_MESSAGE).not.toMatch(/expired|again/i);
+    expect(SIGNED_OUT_MESSAGE).toMatch(/sign in/i);
+  });
+});
+
+// What `accountInfo()` said in each case, by `scripts/probe-signed-out.mjs`.
+describe('a session that started with nobody signed in', () => {
+  it('is told by the CLI naming no token and no key', () => {
+    expect(startedSignedOut({ tokenSource: 'none', apiProvider: 'firstParty' })).toBe(true);
+  });
+
+  it('is not one with a login, a key, a token or another provider', () => {
+    for (const account of [
+      { email: 'someone@example.com', organization: 'Org', subscriptionType: 'max', apiProvider: 'firstParty' },
+      { tokenSource: 'none', apiKeySource: 'ANTHROPIC_API_KEY', apiProvider: 'firstParty' },
+      { tokenSource: 'ANTHROPIC_AUTH_TOKEN', apiProvider: 'firstParty' },
+      { tokenSource: 'apiKeyHelper', apiKeySource: 'apiKeyHelper', apiProvider: 'firstParty' },
+      { apiProvider: 'bedrock' },
+      { apiProvider: 'vertex' },
+      { tokenSource: 'none', apiProvider: 'gateway' },
+    ] as const) {
+      expect(startedSignedOut(account)).toBe(false);
+    }
+  });
+
+  it('is not assumed from an answer that says nothing', () => {
+    expect(startedSignedOut(undefined)).toBe(false);
+    expect(startedSignedOut({})).toBe(false);
+    expect(startedSignedOut({ apiProvider: 'firstParty' })).toBe(false);
   });
 });
 

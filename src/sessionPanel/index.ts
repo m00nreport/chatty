@@ -57,6 +57,10 @@ import { mcpSettling } from '../mcpServers';
 import { isAuthFailure, signInThroughTerminal, SIGNED_OUT_MESSAGE } from '../claudeAuth';
 import { signInEnding, SIGN_IN_ENDING_DISMISSED_KEY } from '../signInEnding';
 import { MISSING_CLAUDE_MESSAGE } from '../claudeBinary';
+import { OFFICIAL_ID } from '../claudeInstall';
+import { ClaudeWatch } from '../claudeWatch';
+import { openInstallTerminal } from '../installTerminal';
+import { installWays } from '../installWays';
 import { openSignInTerminal } from '../signInTerminal';
 import { SessionManager } from '../sessionManager';
 import { modelChoices } from '../sessionManager/catalogue';
@@ -387,6 +391,21 @@ export class SessionPanel {
   private readonly tabTitle = new TabTitle();
   /** Which session this tab is showing, so it can be renamed. */
   private sessionId: string | undefined;
+
+  /**
+   * Whether there is a Claude Code to run. While there is none the tab says how
+   * to install it, and starts its session by itself once a copy lands.
+   */
+  private readonly claudeWatch = new ClaudeWatch({
+    installed: () => this.sessionManager.claudeExecutable() !== undefined,
+    missing: () => this.tellClaudeMissing(),
+    found: () => void this.claudeFound(),
+  });
+
+  /** This tab's CLI started with nobody signed in, by its own account. */
+  private needsSignIn = false;
+  /** One look at a time, however often the window is come back to. */
+  private lookingForSignIn = false;
 
   /** Follows the branch of the folder this tab works in. Started on `ready`. */
   private checkoutWatch: CheckoutWatch | undefined;
@@ -764,6 +783,7 @@ export class SessionPanel {
   private noteLooked(): void {
     if (this.seen) {
       this.attention.seen();
+      void this.lookForSignIn();
     }
     this.showMark();
   }
@@ -937,7 +957,7 @@ export class SessionPanel {
     this.shownTitle = panel.title;
     this.sessionManager = new SessionManager(
       context.extensionUri.fsPath,
-      vscode.workspace.getConfiguration('claudeCodeCompanion').get<string>('claudePath'),
+      () => vscode.workspace.getConfiguration('claudeCodeCompanion').get<string>('claudePath'),
       // Read per session rather than captured here: a tab can outlive several
       // changes of mind about how much memory to carry, and the next session
       // it opens should honour the current answer.
@@ -1080,8 +1100,13 @@ export class SessionPanel {
       // out to be signed out. The check spawns `claude auth status --json`,
       // and holding a failure off the screen for the length of a process
       // launch would make every ordinary error feel like a hang.
+      // Asked before it is posted: a copy that has just landed takes the banner
+      // of what failed for want of one down with it, and this is not that.
+      const missing = this.claudeWatch.check();
       this.postToWebview({ type: 'sessionError', message: error.message });
-      void this.offerSignIn(error.message);
+      if (!missing) {
+        void this.offerSignIn(error.message);
+      }
     });
     // A setting the session would not take, already put back by the manager.
     // Deliberately NOT routed through `error` above: that stops the turn
@@ -1271,6 +1296,7 @@ export class SessionPanel {
       // the only one that has the finished rows in it.
       this.flushWorkflowWrite();
       this.checkoutWatch?.dispose();
+      this.claudeWatch.stop();
       clearTimeout(this.workRepoTimer);
       clearTimeout(this.mcpTimer);
       this.watching?.dispose();
@@ -1814,6 +1840,7 @@ export class SessionPanel {
     const executable = this.sessionManager.claudeExecutable();
     if (!executable) {
       this.postToWebview({ type: 'sessionError', message: MISSING_CLAUDE_MESSAGE });
+      this.claudeWatch.check();
       return;
     }
     const result = await signInThroughTerminal({
@@ -1821,9 +1848,102 @@ export class SessionPanel {
     });
     if (result.ok) {
       SessionPanel.tellEveryTab({ type: 'signedIn' });
+      for (const session of SessionPanel.openPanels) {
+        void session.startOverSignedIn();
+      }
       return;
     }
     this.postToWebview({ type: 'signInFailed', message: result.message });
+  }
+
+  /** Whether the CLI this tab just started has anybody signed in. */
+  private async noteSignIn(): Promise<void> {
+    const before = this.needsSignIn;
+    this.needsSignIn = await this.sessionManager.startedSignedOut();
+    if (this.needsSignIn) {
+      this.postToWebview({ type: 'needsSignIn' });
+    } else if (before) {
+      this.postToWebview({ type: 'signedIn' });
+    }
+  }
+
+  /**
+   * A new CLI for a tab whose first one started with nobody signed in, now that
+   * somebody is. Whether a running one picks the sign-in up is not measured, and
+   * starting over loses nothing: a message sent before it is in the transcript
+   * with the refusal it got, and the new one takes that up (a session like that
+   * resumes, measured 2026-12-29 on CLI 2.1.358). It is asked again, so a
+   * sign-in that did not take puts the offer back.
+   */
+  private async startOverSignedIn(): Promise<void> {
+    if (!this.needsSignIn || this.turns.isWorking) {
+      return;
+    }
+    await this.sessionManager.closeAndSettle();
+    this.sessionManager.setResume(this.sessionId);
+    await this.warmUp();
+  }
+
+  /**
+   * Coming back to a tab that offers the sign-in: it may have been done
+   * somewhere this window cannot see, another window or a terminal.
+   */
+  private async lookForSignIn(): Promise<void> {
+    if (!this.needsSignIn || this.turns.isWorking || this.lookingForSignIn) {
+      return;
+    }
+    this.lookingForSignIn = true;
+    try {
+      if (!(await this.sessionManager.signedOut())) {
+        await this.startOverSignedIn();
+      }
+    } finally {
+      this.lookingForSignIn = false;
+    }
+  }
+
+  /** A copy of Claude Code has landed in a tab that had none. */
+  private async claudeFound(): Promise<void> {
+    this.postToWebview({ type: 'claudeMissing' });
+    if (this.sessionManager.hasActiveSession()) {
+      return;
+    }
+    // A first message sent meanwhile reached nobody, and it is not sent again on
+    // its own: that would start work somebody may have given up on. So it does
+    // not count as said, and the tab says what to do with it.
+    const unheard = this.spoken && this.sessionId === undefined;
+    if (unheard) {
+      this.spoken = false;
+    }
+    await this.warmUp();
+    if (unheard && !this.disposed && this.untouched()) {
+      this.postToWebview({
+        type: 'sessionError',
+        message: `Claude Code is installed. ${this.needsSignIn ? 'Sign in, then send' : 'Send'} your message again.`,
+        ...(this.needsSignIn ? { signIn: true } : {}),
+      });
+    }
+  }
+
+  private tellClaudeMissing(): void {
+    this.postToWebview({ type: 'claudeMissing', ways: installWays(process.platform) });
+  }
+
+  /** What the opening screen offers someone without Claude Code. */
+  private getClaude(from: 'installer' | 'extension' | 'setting'): void {
+    if (from === 'installer') {
+      openInstallTerminal();
+      return;
+    }
+    // Its page rather than an install behind the button: whether to add another
+    // extension is asked by VS Code, where its publisher is on show.
+    const [command, argument] =
+      from === 'extension'
+        ? ['extension.open', OFFICIAL_ID]
+        : ['workbench.action.openSettings', 'claudeCodeCompanion.claudePath'];
+    vscode.commands.executeCommand(command, argument).then(undefined, (error: unknown) => {
+      logError(`could not open ${argument}`, error);
+    });
   }
 
   /**
@@ -1903,6 +2023,13 @@ export class SessionPanel {
           this.publishRoot();
           SessionPanel.radioFor(this.context).opened(this);
           this.postToWebview({ type: 'activeFile', file: this.activeFile });
+          // A webview that reloaded has forgotten both of these.
+          if (this.claudeWatch.waiting) {
+            this.tellClaudeMissing();
+          }
+          if (this.needsSignIn) {
+            this.postToWebview({ type: 'needsSignIn' });
+          }
           this.publishSettings();
           // Before the session is even warm: the account's windows are known
           // from the last tab, and this one's own reading is seconds away.
@@ -2013,6 +2140,9 @@ export class SessionPanel {
           break;
         case 'signIn':
           void this.signIn();
+          return;
+        case 'getClaude':
+          this.getClaude(incoming.from);
           return;
         case 'stopTask':
           this.sessionManager.stopTask(incoming.taskId);
@@ -2282,6 +2412,10 @@ export class SessionPanel {
       if (this.disposed) {
         return;
       }
+      if (this.claudeWatch.check()) {
+        this.catalogueWillNotCome();
+        return;
+      }
       await this.sessionManager.prepare(this.folder());
       if (this.disposed) {
         // The dispose handler already ran close(), and it ran it against the
@@ -2298,6 +2432,7 @@ export class SessionPanel {
         this.catalogueWillNotCome();
         return;
       }
+      await this.noteSignIn();
       await this.publishModels();
       await this.publishOutputStyles();
       await this.publishCommands();

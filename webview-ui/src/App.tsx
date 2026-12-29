@@ -95,6 +95,7 @@ import { LiveAgents } from './components/LiveAgents';
 import { PlanPin } from './components/PlanPin';
 import { LiveStatus } from './components/LiveStatus';
 import { Mascot } from './components/Mascot';
+import { InstallButton, InstallClaude } from './components/InstallClaude';
 import { StreamingReply } from './components/StreamingReply';
 import { letGo, markSlack, resetSlack, settleSlack, topIn, type BottomSlack } from './bottomSlack';
 import { finishMotionOnReturn, finishQueued } from './motionOnReturn';
@@ -295,6 +296,8 @@ export function App() {
     excludedInstructions,
     signingIn,
     signInEnding,
+    claudeMissing,
+    needsSignIn,
     busy,
     restoring,
     remote,
@@ -1785,23 +1788,39 @@ export function App() {
                       {warning.text}
                     </div>
                   ))}
-                  <div className="empty-title">
-                    Chatty
-                    <br />
-                    Ask something to start a session.
-                  </div>
-                  {/* An ordinary first message as far as the transcript is
-                      concerned, with one flag: the host starts the session it
-                      opens with Chatty's guide in the system prompt, because
-                      Claude alone knows nothing of this panel. See
-                      src/chattyTour.ts. */}
-                  <button
-                    type="button"
-                    className="empty-tour"
-                    onClick={() => send('What can Chatty do?', [], undefined, [], true)}
-                  >
-                    What can Chatty do?
-                  </button>
+                  {claudeMissing ? (
+                    <InstallClaude ways={claudeMissing} />
+                  ) : needsSignIn ? (
+                    <div className="setup">
+                      <div className="empty-title">
+                        Chatty
+                        <br />
+                        Sign in to Claude to start.
+                      </div>
+                      {signInButton}
+                      <div>Uses your Claude subscription. Opens a terminal, and your browser from there.</div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="empty-title">
+                        Chatty
+                        <br />
+                        Ask something to start a session.
+                      </div>
+                      {/* An ordinary first message as far as the transcript is
+                          concerned, with one flag: the host starts the session it
+                          opens with Chatty's guide in the system prompt, because
+                          Claude alone knows nothing of this panel. See
+                          src/chattyTour.ts. */}
+                      <button
+                        type="button"
+                        className="empty-tour"
+                        onClick={() => send('What can Chatty do?', [], undefined, [], true)}
+                      >
+                        What can Chatty do?
+                      </button>
+                    </>
+                  )}
                   <SessionHistory
                     sessions={sessions}
                     archived={archivedSessions}
@@ -1983,7 +2002,9 @@ export function App() {
           {error && (
             <div className="banner">
               <span className="banner-text">{error}</span>
-              {errorNeedsSignIn && signInButton}
+              {/* Not under the opening screen's own: one button, one place. */}
+              {errorNeedsSignIn && !(isEmpty && needsSignIn) && signInButton}
+              {claudeMissing && !isEmpty && <InstallButton />}
             </div>
           )}
 

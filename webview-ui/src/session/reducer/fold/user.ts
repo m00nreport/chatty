@@ -108,17 +108,40 @@ const TERMINAL_FINISHED_BODY = new RegExp(
  *    1  command-message | command-name              <- the reported one
  *
  * So a single ordered regex would work on 60 of 62 and fail on exactly the
- * case that was reported. `tagValue` already matches by name and returns ''
- * for a tag that is not there, which is what the third shape needs.
+ * case that was reported.
  *
- * This detector is what says the message is one at all: the trimmed content
- * must be NOTHING but these tags, so a message that merely mentions one is
- * left alone. A body that breaks the pattern - an unclosed tag, a
- * `</command-args>` inside the args - simply falls through and is drawn
- * verbatim, which is what it does today.
+ * This is what says the message is one at all: the content must be NOTHING but
+ * these tags, so a message that merely mentions one is left alone. A body that
+ * breaks the pattern - an unclosed tag, a `</command-args>` inside the args -
+ * simply falls through and is drawn verbatim, which is what it does today.
+ *
+ * Tag by tag, each to its own closing one. As one regular expression over the
+ * whole it could be made to try every way of pairing them, and a line pasted
+ * into the chat froze the panel (found by CodeQL, 2026-12-28).
  */
-const SLASH_COMMAND =
-  /^(?:\s*<command-(?:name|message|args)>[\s\S]*?<\/command-(?:name|message|args)>)+\s*$/;
+const COMMAND_TAG = /^\s*<(command-(?:name|message|args))>/;
+/** The CLI writes each of the three at most once. */
+const MOST_TAGS = 3;
+
+/** What each tag holds, or nothing when the content is anything more than these tags. */
+function commandTags(content: string): Map<string, string> | undefined {
+  const values = new Map<string, string>();
+  let rest = content;
+  for (let tags = 0; tags < MOST_TAGS; tags += 1) {
+    const tag = rest.match(COMMAND_TAG);
+    if (!tag) {
+      break;
+    }
+    const closing = `</${tag[1]}>`;
+    const end = rest.indexOf(closing, tag[0].length);
+    if (end === -1) {
+      return undefined;
+    }
+    values.set(tag[1], rest.slice(tag[0].length, end));
+    rest = rest.slice(end + closing.length);
+  }
+  return values.size > 0 && rest.trim() === '' ? values : undefined;
+}
 
 function tagValue(body: string, tag: string): string {
   const match = body.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`));
@@ -134,14 +157,12 @@ function tagValue(body: string, tag: string): string {
  * `<command-name>`, which is the caller's signal to leave the message alone.
  */
 export function slashCommandText(content: string): string {
-  if (!SLASH_COMMAND.test(content.trim())) {
-    return '';
-  }
-  const name = tagValue(content, 'command-name').trim();
+  const tags = commandTags(content);
+  const name = tags?.get('command-name')?.trim();
   if (!name) {
     return '';
   }
-  const args = tagValue(content, 'command-args').trim();
+  const args = tags?.get('command-args')?.trim();
   return args ? `${name} ${args}` : name;
 }
 

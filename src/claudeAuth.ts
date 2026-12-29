@@ -6,6 +6,7 @@
 
 import { execFile } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { AccountInfo } from '@anthropic-ai/claude-agent-sdk';
 import { cliEnv } from './telemetryEnv';
 
 /**
@@ -15,7 +16,11 @@ import { cliEnv } from './telemetryEnv';
 export type CliAuthStatus = { loggedIn: boolean };
 
 /**
- * The banner text for a turn that failed because the sign-in has expired.
+ * The banner text for a turn that failed for want of a sign-in.
+ *
+ * One text for a sign-in that ran out and for an account that never signed in
+ * here, because the CLI tags both the same way. It said "has expired" to both
+ * until 2026-12-28, and the second is everybody's first message.
  *
  * It does not name a terminal command any more. The button beside it does the
  * work, and an instruction the user cannot follow inside this panel was the
@@ -23,7 +28,7 @@ export type CliAuthStatus = { loggedIn: boolean };
  * is why this does not repeat it.
  */
 export const SIGNED_OUT_MESSAGE =
-  'Your Claude sign-in has expired. Sign in again to carry on.';
+  'You are not signed in to Claude. Sign in to carry on.';
 
 /**
  * `claude auth status --json`, parsed, or undefined when it could not be read.
@@ -59,26 +64,61 @@ export { isAuthFailure } from './authFailure';
 /** Runs the status subcommand. Injected so the suite never spawns anything. */
 export type StatusRunner = (executable: string) => Promise<string>;
 
+/**
+ * What the status subcommand said. Signed out, it exits 1 and still prints its
+ * answer, so only an empty output is a failure.
+ */
+export function statusOutput(error: Error | null, stdout: string): string {
+  if (error && !stdout.trim()) {
+    throw error;
+  }
+  return stdout;
+}
+
 const spawnStatus: StatusRunner = (executable) =>
   new Promise((resolve, reject) => {
     execFile(
       executable,
       ['auth', 'status', '--json'],
-      // Generous, because it is on an error path and a slow answer still beats
-      // a wrong one. Nothing waits on this except the wording of a banner.
+      // Generous, because a slow answer still beats a wrong one. What waits on
+      // it is the wording of a banner, and a tab come back to after a sign-in
+      // done somewhere else (`lookForSignIn`).
       // VS Code's telemetry switch, as every process here - `telemetryEnv.ts`.
       { timeout: 15000, windowsHide: true, env: cliEnv() },
-      (error, stdout) => (error ? reject(error) : resolve(stdout))
+      (error, stdout) => {
+        try {
+          resolve(statusOutput(error, stdout));
+        } catch (failure) {
+          reject(failure);
+        }
+      }
     );
   });
 
 /**
+ * Whether a session's CLI started with nobody signed in, from its own
+ * `accountInfo()`.
+ *
+ * It costs nothing: the answer came with the handshake, 0ms against the 100 to
+ * 330 of `claude auth status`. The CLI says it as a `tokenSource` of `none`;
+ * a key, a token, a key helper and the other providers each read differently
+ * (measured 2026-12-28, `scripts/probe-signed-out.mjs`). Anything else,
+ * silence included, is not taken as signed out. It says what was true at the
+ * start, so a later sign-in needs a new session to show here.
+ */
+export function startedSignedOut(account: AccountInfo | undefined): boolean {
+  return (
+    account?.tokenSource === 'none' && !account.apiKeySource && account.apiProvider === 'firstParty'
+  );
+}
+
+/**
  * Is the account signed out right now?
  *
- * Asked only after a session has already failed, never before one starts.
- * Pre-flighting it would put a process spawn in front of every single session
- * for a condition that is rare, and the CLI refreshes an expiring token by
- * itself - so the honest moment to ask is once it has demonstrably not.
+ * A process of its own, so asked only where that is already in doubt: after a
+ * session has failed, and on coming back to a tab that started signed out. The
+ * CLI refreshes an expiring token by itself, and what a session started with is
+ * `startedSignedOut`, for free.
  */
 export async function isSignedOut(
   executable: string | undefined,

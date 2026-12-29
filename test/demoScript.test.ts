@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 // @ts-expect-error - scripts/ is plain JS with no declarations, on purpose.
 import { demoScript, FACES } from '../scripts/demo.mjs';
 import { SIGNED_OUT_MESSAGE } from '../src/claudeAuth';
+import { installWays, missingClaudeMessage } from '../src/installWays';
 import { TERMINAL_LATE_END_TAG } from '../src/terminalNames';
 import { buildSessionView, describeActivity, liveMood } from '../webview-ui/src/session/reducer';
 import type { RawMessage } from '../webview-ui/src/session/types';
@@ -95,11 +96,18 @@ describe('the preview demo', () => {
   });
 
   it('carries the sign-in states the banner needs', () => {
-    for (const state of ['signedOut', 'authExpired', 'signingIn', 'signInFailed', 'signedIn']) {
+    for (const state of ['signedOut', 'authExpired', 'needsSignIn', 'signingIn', 'signInFailed', 'signedIn']) {
       expect(script).toContain(`STATES.${state}`);
     }
     // Spelled out in the demo for the same reason as the tag below.
     expect(script).toContain(SIGNED_OUT_MESSAGE);
+  });
+
+  // Until 2026-12-28 this one was kept in step by hand, and had gone on
+  // showing an npm line the panel no longer led with.
+  it('says what the panel says when Claude Code is missing', () => {
+    expect(script).toContain(JSON.stringify(installWays('darwin')));
+    expect(script).toContain(JSON.stringify(missingClaudeMessage('darwin')));
   });
 
   /**

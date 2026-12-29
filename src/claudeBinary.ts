@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { inOfficialInstall } from './claudeInstall';
+import { missingClaudeMessage } from './installWays';
 import { pathFolders } from './pathFolders';
 
 const EXECUTABLE = process.platform === 'win32' ? 'claude.exe' : 'claude';
@@ -9,8 +10,26 @@ const EXECUTABLE = process.platform === 'win32' ? 'claude.exe' : 'claude';
 /** How an installed copy of this extension names its folder, before the version. */
 const INSTALLED_AS = 'm00nreport.claude-code-companion-vscode-';
 
+/**
+ * Whether `candidate` is a program a session can be started with. Being on disk
+ * is not enough: the folder it is in, or on Windows the `claude.cmd` that npm
+ * puts on PATH, is there too, and starting either fails with an error that
+ * names neither. A script is one: the SDK runs it with node.
+ */
+function runnable(candidate: string): boolean {
+  if (process.platform === 'win32' && !/\.(?:exe|[cm]?js)$/i.test(candidate)) {
+    return false;
+  }
+  try {
+    return fs.statSync(candidate, { throwIfNoEntry: false })?.isFile() === true;
+  } catch {
+    // Not ours to read, as a Windows app alias is.
+    return false;
+  }
+}
+
 function usable(candidate: string | undefined): string | undefined {
-  return candidate && fs.existsSync(candidate) ? candidate : undefined;
+  return candidate && runnable(candidate) ? candidate : undefined;
 }
 
 /** The copy the SDK installs as an optional dependency. Present in development. */
@@ -53,12 +72,31 @@ function fromOfficialExtension(extensionPath: string): string | undefined {
  * shell that runs VS Code has not picked its bin directory up - which is the
  * normal state of a GUI app launched from a dock or a launcher, since it never
  * reads a login shell's profile.
+ *
+ * WinGet's own folder is here for the same reason: the PATH it changes reaches
+ * VS Code only after a restart. The name is WinGet's, package id and source, and
+ * its manifest installs `claude` as a portable command (both read 2026-12-28).
+ *
+ * npm on Windows puts three scripts on PATH and the program itself in the
+ * package beside them, so that is a second place in every folder there.
  */
 export function installCandidates(pathValue = process.env.PATH, home = os.homedir()): string[] {
-  const onPath = pathFolders(pathValue).map((folder) => path.join(folder, EXECUTABLE));
+  const onPath = pathFolders(pathValue).flatMap((folder) => [
+    path.join(folder, EXECUTABLE),
+    ...(process.platform === 'win32'
+      ? [path.join(folder, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', EXECUTABLE)]
+      : []),
+  ]);
   const wellKnown =
     process.platform === 'win32'
-      ? [path.join(home, '.local', 'bin', EXECUTABLE)]
+      ? [
+          path.join(home, '.local', 'bin', EXECUTABLE),
+          path.join(
+            ...[home, 'AppData', 'Local', 'Microsoft', 'WinGet', 'Packages'],
+            'Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe',
+            EXECUTABLE
+          ),
+        ]
       : [
           path.join(home, '.local', 'bin', EXECUTABLE),
           path.join(home, 'bin', EXECUTABLE),
@@ -68,10 +106,26 @@ export function installCandidates(pathValue = process.env.PATH, home = os.homedi
   return [...onPath, ...wellKnown];
 }
 
+/**
+ * Places that took over a second to say they have nothing. A network share out
+ * of reach takes twenty, with every extension in the window waiting, and while
+ * Claude Code is missing it is looked for every two seconds (`claudeWatch.ts`).
+ * PATH does not change while VS Code runs, so once is enough.
+ */
+const slow = new Set<string>();
+const SLOW_MS = 1_000;
+
 function fromInstall(): string | undefined {
   for (const candidate of installCandidates()) {
-    if (usable(candidate)) {
+    if (slow.has(candidate)) {
+      continue;
+    }
+    const began = performance.now();
+    if (runnable(candidate)) {
       return candidate;
+    }
+    if (performance.now() - began > SLOW_MS) {
+      slow.add(candidate);
     }
   }
   return undefined;
@@ -136,6 +190,7 @@ function cacheKey(extensionPath: string, configured?: string): string {
  */
 export function forgetResolvedExecutable(): void {
   resolved = undefined;
+  slow.clear();
 }
 
 /**
@@ -161,7 +216,7 @@ export function resolveClaudeExecutable(
   // `resolved`, and the auto-updating official extension that makes the check
   // load-bearing rather than defensive.
   const key = cacheKey(extensionPath, configured);
-  if (resolved && resolved.key === key && fs.existsSync(resolved.executable)) {
+  if (resolved && resolved.key === key && runnable(resolved.executable)) {
     return resolved.executable;
   }
   const executable =
@@ -173,41 +228,5 @@ export function resolveClaudeExecutable(
   return executable;
 }
 
-/**
- * What `SessionManager.start` shows instead of the SDK's own raw spawn
- * failure when `resolveClaudeExecutable` found nothing - naming a way out
- * rather than leaving this read like a bug. `claudeCodeCompanion.claudePath`
- * is the setting's real id, so it can be searched for and set directly from
- * this message.
- *
- * Deliberately does NOT suggest the official Claude Code extension: someone
- * who is already using this companion extension chose that instead of, or
- * alongside, wiring the official one in - telling them to go install it too
- * assumes a preference they may not have. Both lines below need neither the
- * VS Code marketplace nor a second extension, and both land somewhere
- * `fromInstall()` already searches (`installCandidates` in this file), so this
- * panel picks either up with no further setup.
- *
- * **The native installer goes first, and the order is the whole point.** The
- * npm line was the only one offered, and on a machine where the global prefix
- * is root-owned - the default on macOS, and common on Linux - it fails with
- * EACCES against `/usr/local/lib/node_modules`. The obvious next move from
- * there is `sudo npm install -g`, which appears to work and leaves root-owned
- * files that turn one error into a permission problem on every future update.
- * The native installer needs neither node nor npm, installs under the user's
- * own home, and updates itself, so it cannot reach that state at all. npm
- * stays as the second line because pinning a version or using a corporate
- * mirror are real reasons to want it. Not on Windows, where npm puts a
- * `claude.cmd` on PATH and this looks for `claude.exe`.
- *
- * `\n`-separated on purpose: `.banner` (`main.css`) renders this with
- * `white-space: pre-wrap`, so the two ways out read as two lines instead of
- * one run-on sentence.
- */
-export const MISSING_CLAUDE_MESSAGE =
-  'Claude executable not found.\n\n' +
-  (process.platform === 'win32'
-    ? 'Install it, in PowerShell: irm https://claude.ai/install.ps1 | iex\n'
-    : 'Install it: curl -fsSL https://claude.ai/install.sh | bash\n' +
-      'Or with npm: npm install -g @anthropic-ai/claude-code\n') +
-  'Already have a copy somewhere? Point claudeCodeCompanion.claudePath at it in Settings.';
+/** What a session says when `resolveClaudeExecutable` found nothing. */
+export const MISSING_CLAUDE_MESSAGE = missingClaudeMessage(process.platform);

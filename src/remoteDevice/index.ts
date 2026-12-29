@@ -20,7 +20,7 @@
  * is being read.
  */
 import * as vscode from 'vscode';
-import { MISSING_CLAUDE_MESSAGE, resolveClaudeExecutable } from '../claudeBinary';
+import { resolveClaudeExecutable } from '../claudeBinary';
 import { RemoteDevice, withDriveLetterCased } from './device';
 import type { DeviceStatus } from './parse';
 
@@ -234,7 +234,10 @@ function connectDevice(context: vscode.ExtensionContext, device: RemoteDevice): 
     vscode.workspace.getConfiguration('claudeCodeCompanion').get<string>('claudePath')
   );
   if (!executable) {
-    void vscode.window.showErrorMessage(MISSING_CLAUDE_MESSAGE);
+    // Short, and not the banner's list: a notification draws no line breaks.
+    void vscode.window.showErrorMessage(
+      'Claude Code is not installed yet. A new Chatty tab says how to install it.'
+    );
     return;
   }
   device.start({ executable, cwd });

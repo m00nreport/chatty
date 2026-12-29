@@ -11,6 +11,7 @@
  */
 
 import type { ModelInfo, Query } from '@anthropic-ai/claude-agent-sdk';
+import { startedSignedOut as nobodySignedIn } from '../claudeAuth';
 import type { RewindOutcome } from '../rewind';
 import { COMPACT_SOURCES } from '../types';
 import type { CompactSource } from '../types';
@@ -41,6 +42,15 @@ export async function listCommands(
     }));
   } catch {
     return [];
+  }
+}
+
+/** Whether this CLI started with nobody signed in. See `claudeAuth.ts`. */
+export async function startedSignedOut(activeQuery: Query | undefined): Promise<boolean> {
+  try {
+    return nobodySignedIn(await activeQuery?.accountInfo());
+  } catch {
+    return false;
   }
 }
 

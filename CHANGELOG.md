@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.20
+
+### Added
+
+- **Install Claude Code from the first tab.** Without Claude Code, a new tab now says so and offers every way to get it: a button that runs the official installer in a terminal, the commands to copy, or Anthropic's own extension. The tab starts by itself once a copy is there.
+- **Sign in from the first tab.** When nobody is signed in to Claude, a new tab shows a Sign in button before you send anything.
+- A copy installed with WinGet, or with npm on Windows, is found.
+
+### Changed
+
+- A new name in the stores: **Chatty Powered by Claude: Subagent Tree for VS Code**.
+- The plan, subagent and activity bars have a quiet grey frame. Salmon is left for the input and for cards that wait for your answer.
+
+### Fixed
+
+- A first message sent before signing in to Claude was answered with "your sign-in has expired".
+- After signing in, a tab where a message had already failed for it carries on in the same chat.
+- A message sent within a second of opening a tab could get no answer.
+- A `claudeCodeCompanion.claudePath` that names a folder is ignored instead of failing every session.
+- A message made up of a slash command's own tags could freeze the panel.
+
 ## 0.8.19
 
 ### Added

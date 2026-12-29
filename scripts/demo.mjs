@@ -2984,6 +2984,31 @@ const STATES = {
   dictationOff: [settingsFrame({ microphone: false })],
   dictationUnavailable: [{ type: 'dictation', state: 'unavailable', language: 'en' }],
   /**
+   * Somebody without Claude Code: what the host says when it looks, then the
+   * send that found nothing to run. Spelled out for macOS, which has the most
+   * ways; `test/demoScript.test.ts` holds both to `src/installWays.ts`.
+   */
+  claudeMissing: [
+    {
+      type: 'claudeMissing',
+      ways: [
+        { label: 'Terminal', command: 'curl -fsSL https://claude.ai/install.sh | bash' },
+        { label: 'Homebrew', command: 'brew install --cask claude-code' },
+        { label: 'npm', command: 'npm install -g @anthropic-ai/claude-code' },
+      ],
+    },
+    {
+      type: 'sessionError',
+      message:
+        'Chatty runs on Claude Code, and it is not installed yet.\n\n' +
+        'Terminal: curl -fsSL https://claude.ai/install.sh | bash\n' +
+        'Homebrew: brew install --cask claude-code\n' +
+        'npm: npm install -g @anthropic-ai/claude-code\n' +
+        "Or install Anthropic's Claude Code extension: it downloads with its own copy, and Chatty uses that one.\n\n" +
+        'Already have a copy somewhere? Point claudeCodeCompanion.claudePath at it in Settings.',
+    },
+  ],
+  /**
    * A session that stopped because nobody is signed in.
    *
    * Two posts, because that is what the host really sends: the failure plain
@@ -2994,8 +3019,8 @@ const STATES = {
    * shifts the composer under the cursor.
    */
   signedOut: [
-    { type: 'sessionError', message: 'Your Claude sign-in has expired.' },
-    { type: 'sessionError', message: 'Your Claude sign-in has expired.', signIn: true },
+    { type: 'sessionError', message: 'You are not signed in to Claude.' },
+    { type: 'sessionError', message: 'You are not signed in to Claude.', signIn: true },
   ],
   /**
    * The common case, and not a failed session at all: an expired login is
@@ -3023,15 +3048,17 @@ const STATES = {
     },
     {
       type: 'sessionError',
-      message: 'Your Claude sign-in has expired. Sign in again to carry on.',
+      message: 'You are not signed in to Claude. Sign in to carry on.',
       signIn: true,
     },
   ],
+  /** Known from the start, before anything failed: the opening screen's own. */
+  needsSignIn: [{ type: 'needsSignIn' }],
   /** The button mid-flight: pressed, a sign-in terminal open, nothing back yet. */
   signingIn: [
     {
       type: 'sessionError',
-      message: 'Your Claude sign-in has expired.',
+      message: 'You are not signed in to Claude.',
       signIn: true,
     },
   ],
@@ -3462,7 +3489,16 @@ export function demoScript() {
       // and no fold - with the memory still on its way to the top of the
       // transcript as soon as anything is said.
       const withMemory = localStorage.getItem('demo-history') === 'memory';
+      const firstTab = {
+        missing: STATES.claudeMissing[0],
+        signin: STATES.needsSignIn[0],
+      }[localStorage.getItem('demo-history')];
       localStorage.removeItem('demo-history');
+      if (firstTab) {
+        // No sessions either: this is somebody's first tab.
+        post(firstTab);
+        return;
+      }
       post({ type: 'sessions', sessions: FAKE_SESSIONS, archived: FAKE_ARCHIVED });
       if (withMemory) {
         for (const frame of STATES.memoryLoaded) {
@@ -3819,7 +3855,7 @@ export function demoScript() {
   // A REFUSED SETTING, which is the same banner for a different reason: the
   // session would not take the mode, the picker has already been put back to
   // the one actually in force, and the turn indicator is untouched. Literal
-  // text for the same reason as the line below - keep in sync with
+  // text, because nothing here imports from src/ - keep in sync with
   // REFUSED_MODE_MESSAGE in src/sessionManager/index.ts by hand.
   add('Mode refused', () =>
     post({
@@ -3828,25 +3864,15 @@ export function demoScript() {
         'Claude will not widen a running session’s permissions. Start a new session to use this mode - it is remembered, so the next one will open with it.',
     })
   );
-  // Literal text rather than an import: demo.mjs is deliberately isolated from
-  // src/ and webview-ui/ (see the file's top comment) - keep this in sync with
-  // MISSING_CLAUDE_MESSAGE in src/claudeBinary.ts by hand.
-  add('Claude missing', () =>
-    // A doubled backslash below, not a single one: this whole block is
-    // itself one template literal in demo.mjs (see demoScript() below), and
-    // Node processes escapes in that outer literal before this text ever
-    // reaches the browser. A single backslash-n survives Node's pass as a
-    // real newline, landing inside a single-quoted string in the browser's
-    // copy - a syntax error there. Doubling the backslash makes Node's pass
-    // collapse it to one, so what the browser parses is the plain escape.
-    post({
-      type: 'sessionError',
-      message:
-        'Claude executable not found.\\n\\n' +
-        'Install it globally: npm install -g @anthropic-ai/claude-code\\n' +
-        'Already have a copy somewhere? Point claudeCodeCompanion.claudePath at it in Settings.',
-    })
-  );
+  // The banner under a send that found nothing to run, and the opening screen
+  // someone without Claude Code gets, which needs an empty session - see
+  // 'demo-history'.
+  add('Claude missing', () => STATES.claudeMissing.forEach(post));
+  add('Claude missing, new tab', () => {
+    localStorage.setItem('demo-history', 'missing');
+    location.reload();
+  });
+  add('Claude installed', () => post({ type: 'claudeMissing' }));
 
   heading('Sign in');
   // NO BACKTICKS ANYWHERE BELOW: everything from here to the end of the file
@@ -3861,6 +3887,10 @@ export function demoScript() {
   // whether that second beat shoves the composer under the cursor is the
   // thing to watch.
   add('Signed out', () => STATES.signedOut.forEach(post));
+  add('Not signed in, new tab', () => {
+    localStorage.setItem('demo-history', 'signin');
+    location.reload();
+  });
   add('Expired', () => STATES.authExpired.forEach(post));
   add('Waiting', () => STATES.signingIn.forEach(post));
   add('Refused', () => STATES.signInFailed.forEach(post));

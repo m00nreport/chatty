@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/VS%20Code-1.93%2B-blue?style=flat-square" alt="Requires VS Code 1.93 or newer">
 </p>
 
-# Chatty: see what Claude Code is doing, right inside Visual Studio Code
+# Chatty: more than the official extension for Claude Code in VS Code
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=m00nreport.claude-code-companion-vscode"><img src="https://raw.githubusercontent.com/m00nreport/chatty/main/public/install-vscode.png" height="68" alt="Install in VS Code, free on the Marketplace"></a>
@@ -18,15 +18,26 @@
   <a href="https://open-vsx.org/extension/m00nreport/claude-code-companion-vscode"><img src="https://raw.githubusercontent.com/m00nreport/chatty/main/public/install-open-vsx.png" height="68" alt="Get it on Open VSX for Cursor, Windsurf and VSCodium"></a>
 </p>
 
-**Chatty Powered by Claude** is an extension for Anthropic's official Claude Code.
-It is built on the same public `@anthropic-ai/claude-agent-sdk`. It adds its own
-panel that runs its own chat and shows the parts of a long run that you usually
-cannot see: what the subagents are doing right now, what the model is thinking,
-how the plan is going, and how much each step cost.
+**Chatty Powered by Claude** is a free, open-source chat panel for people who
+want to see more of Claude's work:
+
+- its thinking, word by word, as it happens
+- every file it edits, while it is being written
+- what it is doing now, and the time and tokens each plan step took
+- every subagent in a live tree, with a stop button for each
+- a separate worktree for a session, in one click
+- pictures, video and Markdown previewed right in the chat
+
+Open source. No telemetry, no server of ours: [what it connects to](#what-it-needs).
+It runs Anthropic's own Claude Code, through the public
+`@anthropic-ai/claude-agent-sdk`.
 
 ![Chatty in VS Code: subagents at work, then a turn's edits and commands folding into one line](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/live-session.gif)
 
-## What only this panel does
+## What Chatty adds
+
+The official extension has its own form of a few of these, such as Remote Control
+and reading your terminals.
 
 - **Live Subagent Tree.** A big task can start smaller agents to do parts of
   the work. This panel shows them all in a tree. For each one you see its name,
@@ -145,7 +156,7 @@ how the plan is going, and how much each step cost.
   remove from any Chatty tab - one of them plays. It goes quiet while you
   dictate. Off until you turn it on in Settings.
 
-## Everything the official extension does, too
+## The basics are here too
 
 - Chat in an editor tab, with live Markdown replies and code blocks you can copy
 - Asks you before it runs a command
@@ -294,7 +305,8 @@ A new tab opens in the mode you chose last, in any folder.
 ## What it needs
 
 Claude Code itself. If you use the official extension, you already have it. If
-not, install it once. On macOS and Linux:
+not, Chatty's first tab offers to install it. To do it yourself on macOS and
+Linux:
 
 ```
 curl -fsSL https://claude.ai/install.sh | bash
@@ -415,6 +427,10 @@ Two features are the exception, and both are **off until you turn them on**:
 Deepgram, Radio Browser, the stations you play, and Claude Code itself, are
 every outbound connection this extension is capable of making; your Claude
 sign-in is never read by it.
+
+Where there is no Claude Code yet, the first tab has a button that installs it.
+It opens a terminal and runs Anthropic's own installer from claude.ai there, for
+you to watch, and only when you press it.
 
 **Remote** (the button by the message box) is not an exception: it asks Claude
 Code to open the session on claude.ai itself, under its own sign-in, the same

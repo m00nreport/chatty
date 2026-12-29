@@ -219,7 +219,8 @@ export class SessionManager extends EventEmitter {
    */
   constructor(
     private readonly extensionPath = '',
-    private readonly configuredExecutable?: string,
+    /** A getter: someone without Claude Code sets this while the tab is open. */
+    private readonly configuredExecutable: () => string | undefined = () => undefined,
     /**
      * Read through a getter, not passed by value: these live in VS Code
      * settings, the user can change them between sessions, and a value copied
@@ -1167,6 +1168,10 @@ export class SessionManager extends EventEmitter {
     if (this.activeQuery) {
       return;
     }
+    // As in `start`: the SDK's own failure reads like a bug.
+    if (!this.claudeExecutable()) {
+      throw new Error(MISSING_CLAUDE_MESSAGE);
+    }
     this.preparedCwd = cwd;
     /*
      * One at a time.
@@ -1205,7 +1210,10 @@ export class SessionManager extends EventEmitter {
       // No prompt is sent: the queue stays empty until the user types.
       const queue = new AsyncMessageQueue<SDKUserMessage>();
       const started = warm.query(queue);
-      if (generation !== this.closeGeneration) {
+      if (generation !== this.closeGeneration || this.activeQuery) {
+        // Closed meanwhile, or a first message did not wait and `start` opened
+        // a session of its own, which is the one that is answering.
+        //
         // Torn down rather than dropped: by now the subprocess is running, and
         // nothing else will ever hold a reference to it.
         started.close();
@@ -1249,7 +1257,7 @@ export class SessionManager extends EventEmitter {
     // catch in consume() as any other failure, as whatever raw spawn error
     // the SDK happened to throw - which reads like a bug rather than telling
     // anyone what to actually do about it.
-    if (!resolveClaudeExecutable(this.extensionPath, this.configuredExecutable)) {
+    if (!this.claudeExecutable()) {
       this.emit('error', new Error(MISSING_CLAUDE_MESSAGE));
       return;
     }
@@ -1383,7 +1391,7 @@ export class SessionManager extends EventEmitter {
       settings: this.settings,
       resumeId: this.resumeId,
       extensionPath: this.extensionPath,
-      configuredExecutable: this.configuredExecutable,
+      configuredExecutable: this.configuredExecutable(),
       canUseTool: this.askPermission,
       onElicitation: this.onElicitation,
       planItems: () => this.plan.items,
@@ -1534,21 +1542,19 @@ export class SessionManager extends EventEmitter {
     });
   }
 
-  /**
-   * Has the account been signed out, as the CLI itself reports it?
-   *
-   * Asked only once a session has already failed. The CLI refreshes an
-   * expiring token by itself, so the honest moment to ask is after it has
-   * demonstrably not - and putting a process spawn in front of every session
-   * start would charge every user for a condition almost none of them are in.
-   */
+  /** Whether the live session's CLI started with nobody signed in. */
+  async startedSignedOut(): Promise<boolean> {
+    return controls.startedSignedOut(this.activeQuery);
+  }
+
+  /** Is the account signed out now, by a process of its own? See `isSignedOut`. */
   async signedOut(): Promise<boolean> {
     return isSignedOut(this.claudeExecutable());
   }
 
   /** The `claude` this manager runs, for a caller that has to run it too. */
   claudeExecutable(): string | undefined {
-    return resolveClaudeExecutable(this.extensionPath, this.configuredExecutable);
+    return resolveClaudeExecutable(this.extensionPath, this.configuredExecutable());
   }
 
   close(): void {

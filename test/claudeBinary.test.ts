@@ -36,7 +36,7 @@ describe('resolveClaudeExecutable', () => {
   }
 
   it('prefers an explicitly configured path', () => {
-    const configured = path.join(dir, 'my-claude');
+    const configured = path.join(dir, `my-${EXECUTABLE}`);
     writeFileSync(configured, '');
     plantSdkCopy(dir);
 
@@ -46,6 +46,16 @@ describe('resolveClaudeExecutable', () => {
   it('ignores a configured path that does not exist', () => {
     const planted = plantSdkCopy(dir);
     expect(resolveClaudeExecutable(dir, path.join(dir, 'nope'))).toBe(planted);
+  });
+
+  it('ignores a configured path that is there and cannot be started', () => {
+    const planted = plantSdkCopy(dir);
+    // The folder it is in, which is what "Set its path" gets sooner or later.
+    expect(resolveClaudeExecutable(dir, dir)).toBe(planted);
+    // What `where claude` prints for a copy npm installed on Windows.
+    const shim = path.join(dir, 'claude.cmd');
+    writeFileSync(shim, '');
+    expect(resolveClaudeExecutable(dir, shim)).toBe(process.platform === 'win32' ? planted : shim);
   });
 
   it('ignores a configured path that is only whitespace', () => {
@@ -98,10 +108,16 @@ describe('a native install', () => {
       ['/usr/bin', '/opt/tools/bin'].join(path.delimiter),
       '/home/friend'
     );
-    expect(candidates.slice(0, 2)).toEqual([
-      path.join('/usr/bin', EXECUTABLE),
-      path.join('/opt/tools/bin', EXECUTABLE),
-    ]);
+    const first = candidates.indexOf(path.join('/usr/bin', EXECUTABLE));
+    expect(first).toBe(0);
+    expect(candidates.indexOf(path.join('/opt/tools/bin', EXECUTABLE))).toBeGreaterThan(first);
+  });
+
+  it.runIf(process.platform === 'win32')('and in the package npm puts beside its scripts on PATH', () => {
+    const npm = 'C:\\Users\\friend\\AppData\\Roaming\\npm';
+    expect(installCandidates(npm, '/home/friend')).toContain(
+      path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', EXECUTABLE)
+    );
   });
 
   it('and where the installer puts it when PATH does not carry it', () => {
@@ -110,6 +126,13 @@ describe('a native install', () => {
     const candidates = installCandidates('', '/home/friend');
     expect(candidates).toContain(path.join('/home/friend', '.local', 'bin', EXECUTABLE));
     expect(candidates.length).toBeGreaterThan(0);
+  });
+
+  it.runIf(process.platform === 'win32')('and where WinGet puts it, which reaches PATH only after a restart', () => {
+    const packages = path.join('/home/friend', 'AppData', 'Local', 'Microsoft', 'WinGet', 'Packages');
+    expect(installCandidates('', '/home/friend')).toContain(
+      path.join(packages, 'Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe', EXECUTABLE)
+    );
   });
 
   it('holds an empty or ragged PATH without inventing entries', () => {
@@ -169,7 +192,7 @@ describe('the resolved executable is remembered but re-checked', () => {
   it('re-resolves when the configured path changes', () => {
     const planted = plant(dir);
     expect(resolveClaudeExecutable(dir)).toBe(planted);
-    const configured = path.join(dir, 'my-claude');
+    const configured = path.join(dir, `my-${EXECUTABLE}`);
     writeFileSync(configured, '');
     expect(resolveClaudeExecutable(dir, configured)).toBe(configured);
     expect(resolveClaudeExecutable(dir)).toBe(planted);

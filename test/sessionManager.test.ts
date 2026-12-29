@@ -146,6 +146,14 @@ describe('SessionManager', () => {
     expect(manager.hasActiveSession()).toBe(false);
   });
 
+  it('says the same from the warm-up, before the SDK can fail in its own words', async () => {
+    resolveClaudeExecutableMock.mockReturnValue(undefined);
+    startupMock.mockReset();
+
+    await expect(new SessionManager().prepare('/tmp/project')).rejects.toThrow(MISSING_CLAUDE_MESSAGE);
+    expect(startupMock).not.toHaveBeenCalled();
+  });
+
   it('starts normally once a binary is found, unaffected by the check', () => {
     queryMock.mockReturnValue(makeFakeQuery([]));
 
@@ -1852,6 +1860,31 @@ describe('opening a session', () => {
     expect(manager.hasActiveSession()).toBe(false);
   });
 
+  it('keeps the session a first message started while the pre-warm was still coming up', async () => {
+    // Typed within a second of the tab opening, or of a sign-in starting it
+    // over. The pre-warm landed second and took the session's place, so the
+    // answer came from a CLI nobody was listening to any more.
+    let up: () => void = () => undefined;
+    const warm = warmQuery();
+    startupMock.mockReset();
+    startupMock.mockImplementation(
+      () => new Promise((resolve) => (up = () => resolve({ query: () => warm })))
+    );
+    queryMock.mockReturnValue(makeLiveQuery());
+    const manager = new SessionManager();
+    const received: unknown[] = [];
+    manager.on('ended', () => received.push('ended'));
+    const preparing = manager.prepare('/tmp');
+    manager.start('hi', '/tmp');
+    up();
+    await preparing;
+
+    expect(warm.close).toHaveBeenCalledTimes(1);
+    expect(manager.hasActiveSession()).toBe(true);
+    expect(received).toEqual([]);
+    expect((await firstSentMessage()).uuid).toBeDefined();
+  });
+
   it('lets a start in flight tear itself down, so the next start is the only session', async () => {
     // The wait is the point: prepare() memoises the start in flight, so
     // without it the resumed start would join the one being torn down and
@@ -2470,6 +2503,19 @@ describe('Remote Control, hosted by the CLI', () => {
 
     expect(warm.setModel).toHaveBeenCalledWith('opus');
     expect(warm.applyFlagSettings).toHaveBeenCalledWith(expect.objectContaining({ effortLevel: 'low' }));
+  });
+
+  it('says whether anybody was signed in when it started, and no when it cannot tell', async () => {
+    const manager = new SessionManager();
+    expect(await manager.startedSignedOut()).toBe(false);
+
+    const warm = { ...warmQuery(), accountInfo: vi.fn() };
+    startupMock.mockImplementation(async () => ({ query: () => warm }));
+    await manager.prepare('/tmp');
+    warm.accountInfo.mockResolvedValue({ tokenSource: 'none', apiProvider: 'firstParty' });
+    expect(await manager.startedSignedOut()).toBe(true);
+    warm.accountInfo.mockRejectedValue(new Error('closed'));
+    expect(await manager.startedSignedOut()).toBe(false);
   });
 
   it('sends nothing after the pre-warm when nothing changed during it', async () => {

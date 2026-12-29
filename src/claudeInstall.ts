@@ -10,8 +10,11 @@ import * as path from 'node:path';
  * look for a file inside it.
  */
 
-/** How the official extension names its install directory. */
-export const OFFICIAL_PREFIX = 'anthropic.claude-code-';
+/** The official extension, as the Extensions view knows it. */
+export const OFFICIAL_ID = 'anthropic.claude-code';
+
+/** How it names its install directory. */
+export const OFFICIAL_PREFIX = `${OFFICIAL_ID}-`;
 
 /** Where VS Code keeps extensions, unless a caller knows better. */
 export function extensionsRoot(): string {

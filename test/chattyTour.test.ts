@@ -31,7 +31,7 @@ function optionsWith(guide: string | undefined) {
 describe('the guide Claude is given for "What can Chatty do?"', () => {
   it('carries the README itself, so the tour moves when the README does', () => {
     const guide = tourGuide(README, 'en');
-    expect(guide).toContain('## What only this panel does');
+    expect(guide).toContain('## What Chatty adds');
     expect(guide).toContain('Live Subagent Tree.');
   });
 

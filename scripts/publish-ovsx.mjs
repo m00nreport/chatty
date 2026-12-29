@@ -3,6 +3,7 @@
  *
  *   npm run package
  *   npm run publish:ovsx
+ *   npm run publish:ovsx some.vsix     that one, whatever is built here now
  *
  * **Why a second store at all.** Open VSX is the registry Cursor, Windsurf,
  * VSCodium and every other non-Microsoft build of VS Code read; they have no
@@ -43,9 +44,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const { name, version, publisher } = manifest;
 
-const vsix = path.join(root, `${name}-${version}.vsix`);
+// A package named on the command line is the one that is meant, whatever has
+// been built here since: the one the other store has, once somebody is already
+// working on the next version.
+const [named] = process.argv.slice(2);
+const vsix = named ? path.resolve(named) : path.join(root, `${name}-${version}.vsix`);
 if (!existsSync(vsix)) {
-  console.error(`No package for ${version} at ${vsix}`);
+  console.error(`No package at ${vsix}`);
   console.error('Run `npm run package` first - this publishes that artifact, it does not build one.');
   process.exit(1);
 }
@@ -55,7 +60,7 @@ if (!existsSync(vsix)) {
 // the store will not accept a re-upload of a version it already has - so the
 // mistake is only fixable by burning a version. CLAUDE.md warns twice that
 // dist/ is the easy thing to leave stale; this is the check for it.
-const built = statSync(vsix).mtimeMs;
+const built = named ? Infinity : statSync(vsix).mtimeMs;
 const stale = ['dist/extension.js', 'webview-dist/assets/index.js', 'webview-dist/assets/index.css']
   .map((relative) => path.join(root, relative))
   .filter((file) => existsSync(file) && statSync(file).mtimeMs > built);
@@ -107,9 +112,9 @@ console.log(`Publishing ${path.basename(vsix)} to Open VSX as ${publisher}...`);
 // Synchronous because nothing here runs alongside the child: stdio is already
 // inherited, and the script's only remaining job is to report where it landed.
 //
-// An exact version: this process holds the token, and "whatever npm serves
-// today" is somebody else's code running with it.
-const { status } = spawnSync('npx', ['--yes', 'ovsx@1.5.0', 'publish', vsix, '--skip-duplicate'], {
+// The copy in the lock file, never one fetched now: this process holds the
+// token, and "whatever npm serves today" is somebody else's code running with it.
+const { status } = spawnSync('npx', ['--no', 'ovsx', 'publish', vsix, '--skip-duplicate'], {
   cwd: root,
   stdio: 'inherit',
   shell: true,

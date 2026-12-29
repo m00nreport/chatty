@@ -1,9 +1,9 @@
 {
   "name": "claude-code-companion-vscode",
-  "displayName": "Chatty Powered by Claude: Subagent Tree & Live Thinking",
-  "description": "A live subagent tree, live thinking, a task planner with token costs, and remote control from your phone - for Anthropic's official Claude Code.",
+  "displayName": "Chatty Powered by Claude: Subagent Tree for VS Code",
+  "description": "More than the official extension for Claude Code in VS Code: live thinking, a live subagent tree, edits as they are written, what each plan step costs, worktrees and file previews. Open source, no telemetry.",
   "icon": "media/icon.png",
-  "version": "0.8.19",
+  "version": "0.8.20",
   "publisher": "m00nreport",
   "license": "MIT",
   "repository": {
@@ -25,6 +25,11 @@
     "subagent",
     "subagents",
     "claude code",
+    "claude code extension",
+    "claude code gui",
+    "claude code ui",
+    "claude code chat",
+    "claude code vscode",
     "claude",
     "anthropic",
     "agent",
@@ -35,6 +40,8 @@
     "cost",
     "usage",
     "remote control",
+    "worktree",
+    "voice",
     "ai",
     "chat"
   ],
@@ -626,7 +633,7 @@
             "type": "string",
             "default": "",
             "scope": "machine",
-            "markdownDescription": "Absolute path to the `claude` executable. Leave empty to find one automatically: the copy installed with this extension in development, otherwise the one shipped by the official Claude Code extension.\n\n`machine` scope, so a folder you open cannot choose which binary this spawns."
+            "markdownDescription": "Absolute path to the `claude` executable. Leave empty to find one automatically: the copy installed with this extension in development, otherwise the one shipped by the official Claude Code extension or one installed on its own.\n\n`machine` scope, so a folder you open cannot choose which binary this spawns."
           }
         },
         "order": 1
@@ -712,11 +719,16 @@
     "test": "vitest run",
     "preview": "node scripts/previewServer.mjs 4321",
     "verify": "npm run build:webview && node scripts/verify-ui.mjs",
-    "package": "npm run build && npx --yes @vscode/vsce@4.1.1 package --no-dependencies",
+    "package": "npm run build && vsce package --no-dependencies",
     "publish:ovsx": "node scripts/publish-ovsx.mjs",
     "gif": "node scripts/make-promo.mjs",
     "notices": "node scripts/third-party-notices.mjs",
     "export:public": "node scripts/export-public.mjs"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.30"
+    }
   },
   "devDependencies": {
     "@types/hast": "^3.0.5",
@@ -727,8 +739,10 @@
     "@types/vscode": "^1.90.0",
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^6.1.1",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "^0.28.2",
     "gifenc": "^1.0.3",
+    "ovsx": "1.5.0",
     "playwright": "1.62",
     "pngjs": "^7.0.0",
     "remark-parse": "^11.0.0",

@@ -268,6 +268,13 @@ export const INVENTED_STATE: readonly InventedState[] = [
     why: 'An identifier, and the list under it is rebuilt from the session files on disk every time it is shown - so there is nothing to keep. Found by this guard rather than by the hand-written sweep that preceded it.',
   },
   {
+    name: 'claudeCodeCompanion.claudePath',
+    what: 'The VS Code setting that names a copy of Claude Code, opened from the screen that says there is none.',
+    keptIn: { where: 'notState' },
+    survives: true,
+    why: 'VS Code owns it. That Claude Code is missing is not kept either: every tab looks for itself when it opens. See src/claudeWatch.ts.',
+  },
+  {
     name: 'claudeCodeCompanion.dictationLanguage',
     what: 'The VS Code setting the microphone button names on itself.',
     keptIn: { where: 'notState' },

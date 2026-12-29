@@ -66,6 +66,7 @@ import type {
   SessionSummary,
   McpReading,
   SignInEnding,
+  InstallWay,
   ModelChoice,
 } from '../../../src/types';
 import type { RadioView } from '../../../src/radio';
@@ -161,6 +162,10 @@ export type SessionUiState = {
    * unrelated failure leaves this up; one about the sign-in takes it away.
    */
   signInEnding: SignInEnding | undefined;
+  /** The ways to install Claude Code, while there is none to run. */
+  claudeMissing: InstallWay[] | undefined;
+  /** Nobody is signed in, known before anything was sent. Not an error. */
+  needsSignIn: boolean;
   busy: boolean;
   /**
    * What the person will probably type next, as the CLI's `prompt_suggestion`
@@ -312,6 +317,8 @@ export const INITIAL_PANEL_STATE: SessionUiState = {
   excludedInstructions: [],
   signingIn: false,
   signInEnding: undefined,
+  claudeMissing: undefined,
+  needsSignIn: false,
   busy: false,
   suggestion: undefined,
   restoring: false,
@@ -544,6 +551,9 @@ function fromHost(state: SessionUiState, message: HostToWebviewMessage): Session
       // `plan`'s finished-plan card and `sessionId`.
       return state;
     }
+    case 'needsSignIn': {
+      return patch(state, { needsSignIn: true });
+    }
     case 'signedIn': {
       // Every tab gets this, so a banner about something else stays up. The
       // failed turn is not re-sent: that would be a decision made for the user
@@ -552,6 +562,7 @@ function fromHost(state: SessionUiState, message: HostToWebviewMessage): Session
       return patch(state, {
         error: state.errorNeedsSignIn ? undefined : state.error,
         errorNeedsSignIn: false,
+        needsSignIn: false,
         signingIn: false,
         signInEnding: undefined,
       });
@@ -568,6 +579,11 @@ function fromHost(state: SessionUiState, message: HostToWebviewMessage): Session
         return state;
       }
       return patch(state, { signInEnding: message.notice });
+    }
+    case 'claudeMissing': {
+      // Found: a failure raised while there was nothing to run goes with it.
+      const over = !message.ways && state.claudeMissing;
+      return patch(state, { claudeMissing: message.ways, error: over ? undefined : state.error });
     }
     case 'sessionEnded': {
       return patch(state, { busy: false });

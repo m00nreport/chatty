@@ -69,8 +69,8 @@ body {
      orange and green. Over the menu's #1f1f1f it lands on the cards' #313131. */
   --menu-highlight: var(--vscode-toolbar-hoverBackground, var(--overlay-press));
   /* The extension's own colour, the one the icon is drawn in. It marks what
-     belongs to this panel - its focus ring, its spinner, the edge of the blocks
-     it pins over the transcript. Status colours are deliberately left alone:
+     belongs to this panel - its focus ring, its spinner, the edge of a card
+     that waits for an answer. Status colours are deliberately left alone:
      green for done and red for failed carry meaning, not branding, and dyeing
      them salmon would trade information for consistency.
 
@@ -348,6 +348,31 @@ body {
    welcome. Drawn by the accent-link rule beside `button.peer-name`. */
 .empty-tour {
   margin-top: 4px;
+}
+
+/* The opening screen while there is no Claude Code to run, or nobody signed in
+   to it. One column in the screen's own quiet colour; the commands are the
+   reply's own code blocks, so they read left to right inside a centred screen. */
+.setup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 520px;
+}
+
+.install-other {
+  margin-top: 12px;
+}
+
+.install-ways {
+  width: 100%;
+  text-align: left;
+}
+
+.md.install-ways .code-block:last-child {
+  margin-bottom: 0;
 }
 
 .turn-user {
@@ -660,6 +685,7 @@ details.peer-message[open] > summary > .fold-preview {
    transcript. One rule, so they cannot drift apart. */
 button.peer-name,
 .empty-tour,
+.install-link,
 .show-earlier button {
   padding: 0;
   border: 0;
@@ -676,7 +702,9 @@ button.peer-name {
 button.peer-name:hover,
 button.peer-name:focus-visible,
 .empty-tour:hover,
-.empty-tour:focus-visible {
+.empty-tour:focus-visible,
+.install-link:hover,
+.install-link:focus-visible {
   text-decoration: underline;
 }
 
@@ -4113,9 +4141,12 @@ summary.agent-summary {
   margin-bottom: 8px;
   /* These sit over the transcript rather than in it, so they need an edge of
      their own: expanded, their contents ran straight into the conversation
-     above and the two read as one block of text. */
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--vscode-panel-border));
-  box-shadow: 0 2px 10px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.25));
+     above and the two read as one block of text. The edge is the theme's text
+     at a fifth, not the accent: up to three of them stand over the composer,
+     and in salmon they outshouted the two edges that ask for something, the
+     focused input and a card waiting for an answer. Not one block with
+     dividers either: that was tried on 2026-12-28 and two bars read as one. */
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 20%, transparent);
   /* ONE padding for the three, not one each. They stack directly on top of one
      another above the composer, so a strip paying 8px where its neighbour pays
      6px is 4px taller on an otherwise identical row - which is what was
@@ -4156,9 +4187,10 @@ summary.agent-summary {
 
 /* Shared by every expand/collapse caret that is a real affordance rather than
    a decoration (the live strip's view toggle, the plan pin's disclosure): same
-   trailing position, same size, same accent colour, so the two don't read as
-   two different controls. At the plain `.caret` 4px it read as a speck against
-   a dark panel, so here it is bigger and carries the accent. */
+   trailing position, same size, same colour, so the two don't read as two
+   different controls. At the plain `.caret` 4px it read as a speck against a
+   dark panel, so here it is bigger. Grey since 2026-12-28, with the bars' own
+   edge; the size is the owner's to change. */
 .expand-caret {
   margin-left: auto;
   flex: none;
@@ -4166,7 +4198,7 @@ summary.agent-summary {
   border-top-width: 5px;
   border-bottom-width: 5px;
   opacity: 1;
-  color: var(--accent);
+  color: var(--vscode-descriptionForeground);
 }
 
 /* Rotated a third of the way round per position, so the control's own shape
@@ -4606,8 +4638,8 @@ summary.agent-summary {
   word-break: break-word;
   /* A one-line message wraps exactly as before - this only stops collapsing
      the blank line and single newlines a longer message (like
-     MISSING_CLAUDE_MESSAGE) uses to separate its own paragraph from its two
-     ways out. */
+     MISSING_CLAUDE_MESSAGE) uses to separate its own paragraph from the ways
+     out. */
   white-space: pre-wrap;
 }
 

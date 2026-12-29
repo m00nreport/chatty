@@ -10,8 +10,9 @@
  *
  * One module rather than a value handed down, because several places start the
  * CLI - the session, its `startup()` warm-up, `claude rc` for Remote Control
- * from the phone, `claude auth status` and the sign-in terminal - and a switch
- * threaded through each of them was missed in some, twice. `extension.ts` sets it at
+ * from the phone, `claude auth status`, the sign-in terminal and the one the
+ * installer runs in - and a switch threaded through each of them was missed in
+ * some, twice. `extension.ts` sets it at
  * activation and again whenever VS Code's setting changes; each spawn reads it
  * when it starts, so the next process follows the current answer.
  *

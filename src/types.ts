@@ -18,10 +18,12 @@ import type { RemoteStatus } from './sessionManager/remoteControl';
 // `test/webviewBundleBoundary.test.ts` keeps that true.
 import type { DeviceStatus } from './remoteDevice/parse';
 import type { SignInEnding } from './signInEnding';
+import type { InstallWay } from './installWays';
 import type { LastRequest } from './usageCounts';
 import type { RadioAction, RadioView } from './radio';
 
 export type { SignInEnding };
+export type { InstallWay };
 export type { PlanItem, StepStats, ActiveFile, PermissionDecision, PermissionRequest };
 export type { QuestionAnswers, QuestionRequest };
 export type { PlanProposal };
@@ -900,7 +902,16 @@ export type HostToWebviewMessage =
    * fix a problem it cannot fix is worse than the plain error it sits on top of.
    */
   | { type: 'sessionError'; message: string; signIn?: boolean }
-  /** The sign-in landed. Sent to every tab, and clears both of its banners. */
+  /**
+   * This tab's session started with nobody signed in, so its opening screen
+   * offers the sign-in before the first message fails on it. `signedIn` takes
+   * it away.
+   */
+  | { type: 'needsSignIn' }
+  /**
+   * The sign-in landed. Sent to every tab, and clears both of its banners and
+   * the opening screen's offer.
+   */
   | { type: 'signedIn' }
   /**
    * The sign-in terminal came back without a sign-in. Not a `sessionError`,
@@ -909,6 +920,11 @@ export type HostToWebviewMessage =
    * about that turn.
    */
   | { type: 'signInFailed'; message: string }
+  /**
+   * There is no Claude Code to run, and these are the ways to install it. Sent
+   * again without `ways` the moment a copy is found. See `claudeWatch.ts`.
+   */
+  | { type: 'claudeMissing'; ways?: InstallWay[] }
   /**
    * What the warning that the sign-in is about to end should say, sent after a
    * `result` that carries the date. No `notice` takes it off screen. See
@@ -1352,11 +1368,18 @@ export type WebviewToHostMessage =
    */
   | { type: 'useWorktree' }
   /**
-   * Start the browser sign-in. Sent from a banner's button, so it only ever
-   * follows a `sessionError` that carried `signIn`, a `signInFailed` or a
+   * Start the browser sign-in. Sent from the Sign in button, in a banner or on
+   * the opening screen, so it only ever follows a `needsSignIn`, a `sessionError` that carried `signIn`, a `signInFailed` or a
    * `signInEnding` that carried a notice.
    */
   | { type: 'signIn' }
+  /**
+   * Get Claude Code, from a tab that was told `claudeMissing`: run the installer
+   * in a terminal, show Anthropic's extension in the Extensions view, or open
+   * the setting that names a copy already on disk. Which command runs is the
+   * host's to say, so none travels.
+   */
+  | { type: 'getClaude'; from: 'installer' | 'extension' | 'setting' }
   /** The warning that the sign-in is about to end was dismissed, for this date. */
   | { type: 'dismissSignInEnding'; endsAt: string }
   | { type: 'setModel'; model: string }

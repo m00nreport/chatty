@@ -836,13 +836,17 @@ describe('the dispatcher against the protocol', () => {
     { type: 'signedIn' },
     { type: 'signInFailed', message: 'x' },
     { type: 'signInEnding' },
+    { type: 'claudeMissing' },
+    { type: 'needsSignIn' },
+    { type: 'dictationOptions', options: { device: '', language: 'auto', hold: false, holdKey: '' }, languages: [] },
+    { type: 'microphones', names: [] },
     { type: 'memoryLoaded', memories: [{ path: '/m/a.md', content: 'body' }] },
     { type: 'instructionsExcluded', paths: ['/repo/CLAUDE.md'] },
     { type: 'radioState', radio: { on: true, playing: false, index: 0, count: 0, playsHere: false } },
   ];
 
-  it('handles all 58 declared message types', () => {
-    expect(new Set(everyMessage.map((message) => message.type)).size).toBe(58);
+  it('handles all 62 declared message types', () => {
+    expect(new Set(everyMessage.map((message) => message.type)).size).toBe(62);
     for (const message of everyMessage) {
       expect(() => reducePanelState(INITIAL_PANEL_STATE, host(message))).not.toThrow();
     }
@@ -855,6 +859,26 @@ describe('the dispatcher against the protocol', () => {
     expect(
       reducePanelState(state, { kind: 'host', message: { type: 'invented' } as never })
     ).toBe(state);
+  });
+});
+
+/** Claude Code not installed: what the opening screen and the banner offer. */
+describe('Claude Code missing', () => {
+  const ways = [{ label: 'PowerShell', command: 'install it' }];
+  const missing = { type: 'claudeMissing', ways } as const;
+  const failed = { type: 'sessionError', message: 'Claude Code is not installed.' } as const;
+
+  it('is on screen until the host finds it', () => {
+    expect(after(host(missing)).claudeMissing).toEqual(ways);
+    expect(after(host(missing), host({ type: 'claudeMissing' })).claudeMissing).toBeUndefined();
+  });
+
+  it('takes the failure it caused away with it', () => {
+    expect(after(host(missing), host(failed), host({ type: 'claudeMissing' })).error).toBeUndefined();
+  });
+
+  it('leaves a failure alone that has nothing to do with it', () => {
+    expect(after(host(failed), host({ type: 'claudeMissing' })).error).toBe(failed.message);
   });
 });
 
@@ -904,6 +928,24 @@ describe('the sign-in offer', () => {
     expect(state.signingIn).toBe(true);
     expect(state.error).toBe('Session ended.');
     expect(state.errorNeedsSignIn).toBe(true);
+  });
+
+  describe('on the opening screen, before anything has failed', () => {
+    it('is there from the start, with no error beside it', () => {
+      const state = after(host({ type: 'needsSignIn' }));
+      expect(state.needsSignIn).toBe(true);
+      expect(state.error).toBeUndefined();
+    });
+
+    it('goes with the sign-in, wherever that happened', () => {
+      expect(after(host({ type: 'needsSignIn' }), host({ type: 'signedIn' })).needsSignIn).toBe(false);
+    });
+
+    it('stays when the terminal was closed without one', () => {
+      const state = after(host({ type: 'needsSignIn' }), { kind: 'signInStarted' }, host(refused));
+      expect(state.needsSignIn).toBe(true);
+      expect(state.signingIn).toBe(false);
+    });
   });
 
   describe('the warning that the sign-in is about to end', () => {
