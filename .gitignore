@@ -1,0 +1,37 @@
+node_modules/
+dist/
+out/
+webview-dist/
+*.vsix
+.vscode-test/
+.superpowers/
+
+# Screenshots from npm run verify - regenerated every run.
+.verify/
+
+# Worktrees for parallel agents. They are real checkouts of this repo, so
+# committing one produces a gitlink with no .gitmodules that clones as an
+# empty directory.
+.claude/worktrees/
+
+# Throwaway test output.
+scratch/
+
+# Where a TypeScript probe is bundled before it is run - it imports the real
+# host modules, so it cannot be executed straight from scripts/.
+.probe/
+
+# Design-hook state. The panel follows VS Code, not the hook, and its two
+# standing findings are a CSS-triangle caret and a deliberate height animation.
+.impeccable/
+
+# The publishing token. `scripts/publish-ovsx.mjs` reads OVSX_PAT from the
+# environment; this file is where it is kept between releases. Never commit it.
+.env
+
+# Snapshots and logs the Playwright tool writes beside the repo when the
+# panel is driven in a browser. Generated, never read back by anything here.
+.playwright-mcp/
+
+# A test run's JSON report, when one is asked for. Generated.
+.vitest/

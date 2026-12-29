@@ -1,0 +1,744 @@
+{
+  "name": "claude-code-companion-vscode",
+  "displayName": "Chatty Powered by Claude: Subagent Tree & Live Thinking",
+  "description": "A live subagent tree, live thinking, a task planner with token costs, and remote control from your phone - for Anthropic's official Claude Code.",
+  "icon": "media/icon.png",
+  "version": "0.8.19",
+  "publisher": "m00nreport",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/m00nreport/chatty.git"
+  },
+  "bugs": {
+    "url": "https://github.com/m00nreport/chatty/issues"
+  },
+  "homepage": "https://github.com/m00nreport/chatty#readme",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "subagent",
+    "subagents",
+    "claude code",
+    "claude",
+    "anthropic",
+    "agent",
+    "mcp",
+    "sonnet",
+    "opus",
+    "tokens",
+    "cost",
+    "usage",
+    "remote control",
+    "ai",
+    "chat"
+  ],
+  "galleryBanner": {
+    "color": "#FF9A8B",
+    "theme": "light"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "A session spawns the Claude Code CLI in the open folder, and it can run shell commands there. There is no way to offer that safely in a workspace you have not vetted."
+    }
+  },
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "claude-code-companion.newSession",
+        "title": "New Session",
+        "category": "Chatty",
+        "icon": "media/icon-color.svg"
+      },
+      {
+        "command": "claude-code-companion.showHistory",
+        "title": "Session History",
+        "category": "Chatty",
+        "icon": "$(history)"
+      },
+      {
+        "command": "claude-code-companion.remoteDevice",
+        "title": "Remote Device",
+        "category": "Chatty",
+        "icon": "$(device-mobile)"
+      },
+      {
+        "command": "claude-code-companion.renameSession",
+        "title": "Rename Session",
+        "category": "Chatty",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "claude-code-companion.revealSession",
+        "title": "Open Session",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.newSessionWith",
+        "title": "New Session With File",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.rewind",
+        "title": "Rewind Files to a Turn",
+        "category": "Chatty",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "claude-code-companion.askAboutSelection",
+        "title": "Ask About This",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.explainSelection",
+        "title": "Explain This",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.testSelection",
+        "title": "Add Tests For This",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.focusSession",
+        "title": "Focus Session",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.blurSession",
+        "title": "Return to the Editor",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.setDeepgramKey",
+        "title": "Set Deepgram Key",
+        "category": "Chatty"
+      },
+      {
+        "command": "claude-code-companion.forgetDeepgramKey",
+        "title": "Forget Deepgram Key",
+        "category": "Chatty"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "claude-code-companion.newSession",
+        "key": "ctrl+alt+c",
+        "mac": "cmd+alt+c"
+      },
+      {
+        "command": "claude-code-companion.askAboutSelection",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "claude-code-companion.focusSession",
+        "key": "ctrl+escape",
+        "mac": "cmd+escape",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "claude-code-companion.blurSession",
+        "key": "ctrl+escape",
+        "mac": "cmd+escape",
+        "when": "activeWebviewPanelId == 'claudeCodeCompanion.session'"
+      }
+    ],
+    "menus": {
+      "view/item/context": [
+        {
+          "command": "claude-code-companion.renameSession",
+          "when": "view == claudeCodeCompanion.sessions",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "claude-code-companion.revealSession",
+          "when": "false"
+        },
+        {
+          "command": "claude-code-companion.newSessionWith",
+          "when": "false"
+        },
+        {
+          "command": "claude-code-companion.blurSession",
+          "when": "false"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "claude-code-companion.showHistory",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claude-code-companion.newSession",
+          "group": "navigation@2"
+        },
+        {
+          "command": "claude-code-companion.renameSession",
+          "group": "1_run"
+        },
+        {
+          "command": "claude-code-companion.rewind",
+          "group": "1_run"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "claude-code-companion.newSession",
+          "when": "view == claudeCodeCompanion.sessions",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claude-code-companion.showHistory",
+          "when": "view == claudeCodeCompanion.sessions",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "claudeCodeCompanion.editorContext",
+          "group": "1_modification@100",
+          "when": "resourceScheme == file"
+        }
+      ],
+      "claudeCodeCompanion.editorContext": [
+        {
+          "command": "claude-code-companion.askAboutSelection",
+          "group": "1_ask@1"
+        },
+        {
+          "command": "claude-code-companion.explainSelection",
+          "group": "1_ask@2"
+        },
+        {
+          "command": "claude-code-companion.testSelection",
+          "group": "1_ask@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "claude-code-companion.newSessionWith",
+          "group": "navigation@100",
+          "when": "!explorerResourceIsFolder"
+        }
+      ]
+    },
+    "configuration": [
+      {
+        "title": "Chatty",
+        "properties": {
+          "claudeCodeCompanion.olderModels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              "claude-opus-4-8",
+              "claude-opus-4-7",
+              "claude-opus-4-6",
+              "claude-sonnet-4-6"
+            ],
+            "markdownDescription": "Model ids to add under Legacy models, beside the older ones Claude Code lists itself. Claude Code will run a model it does not list, but nothing verifies the id: one that does not exist answers as `<synthetic>` rather than being refused. Empty the list to show only what Claude Code offers."
+          },
+          "claudeCodeCompanion.dictationLanguage": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "multi",
+              "custom",
+              "ab",
+              "ady",
+              "af",
+              "ak",
+              "sq",
+              "am",
+              "ar",
+              "hy",
+              "as",
+              "az",
+              "eu",
+              "be",
+              "bn",
+              "brx",
+              "bs",
+              "bg",
+              "zh-HK",
+              "ca",
+              "ckb",
+              "zh",
+              "zh-TW",
+              "hr",
+              "cs",
+              "da",
+              "dv",
+              "nl",
+              "mhr",
+              "en",
+              "et",
+              "fi",
+              "fr",
+              "gl",
+              "ka",
+              "de",
+              "el",
+              "gu",
+              "ha",
+              "he",
+              "hi",
+              "hu",
+              "is",
+              "id",
+              "it",
+              "ja",
+              "kbd",
+              "kab",
+              "kln",
+              "kn",
+              "ks",
+              "kk",
+              "rw",
+              "kok",
+              "ko",
+              "ky",
+              "lv",
+              "lt",
+              "lg",
+              "luo",
+              "mk",
+              "ms",
+              "ml",
+              "mr",
+              "mn",
+              "ne",
+              "kmr",
+              "no",
+              "or",
+              "ps",
+              "fa",
+              "pl",
+              "pt",
+              "pa",
+              "ro",
+              "ru",
+              "sat",
+              "sr",
+              "sd",
+              "si",
+              "sk",
+              "sl",
+              "nr",
+              "es",
+              "sw",
+              "sv",
+              "tl",
+              "dav",
+              "ta",
+              "te",
+              "th",
+              "tn",
+              "tr",
+              "uk",
+              "ur",
+              "ug",
+              "uz",
+              "ve",
+              "vi",
+              "cy",
+              "fy",
+              "yo",
+              "zu"
+            ],
+            "enumItemLabels": [
+              "Same as VS Code",
+              "Mixed languages",
+              "A code you type",
+              "Abkhazian (ab)",
+              "Adyghe (ady)",
+              "Afrikaans (af)",
+              "Akan (ak)",
+              "Albanian (sq)",
+              "Amharic (am)",
+              "Arabic (ar)",
+              "Armenian (hy)",
+              "Assamese (as)",
+              "Azerbaijani (az)",
+              "Basque (eu)",
+              "Belarusian (be)",
+              "Bengali (bn)",
+              "Bodo (brx)",
+              "Bosnian (bs)",
+              "Bulgarian (bg)",
+              "Cantonese (zh-HK)",
+              "Catalan (ca)",
+              "Central Kurdish (ckb)",
+              "Chinese, Simplified (zh)",
+              "Chinese, Traditional (zh-TW)",
+              "Croatian (hr)",
+              "Czech (cs)",
+              "Danish (da)",
+              "Divehi (dv)",
+              "Dutch (nl)",
+              "Eastern Mari (mhr)",
+              "English (en)",
+              "Estonian (et)",
+              "Finnish (fi)",
+              "French (fr)",
+              "Galician (gl)",
+              "Georgian (ka)",
+              "German (de)",
+              "Greek (el)",
+              "Gujarati (gu)",
+              "Hausa (ha)",
+              "Hebrew (he)",
+              "Hindi (hi)",
+              "Hungarian (hu)",
+              "Icelandic (is)",
+              "Indonesian (id)",
+              "Italian (it)",
+              "Japanese (ja)",
+              "Kabardian (kbd)",
+              "Kabyle (kab)",
+              "Kalenjin (kln)",
+              "Kannada (kn)",
+              "Kashmiri (ks)",
+              "Kazakh (kk)",
+              "Kinyarwanda (rw)",
+              "Konkani (kok)",
+              "Korean (ko)",
+              "Kyrgyz (ky)",
+              "Latvian (lv)",
+              "Lithuanian (lt)",
+              "Luganda (lg)",
+              "Luo (luo)",
+              "Macedonian (mk)",
+              "Malay (ms)",
+              "Malayalam (ml)",
+              "Marathi (mr)",
+              "Mongolian (mn)",
+              "Nepali (ne)",
+              "Northern Kurdish (kmr)",
+              "Norwegian (no)",
+              "Odia (or)",
+              "Pashto (ps)",
+              "Persian (fa)",
+              "Polish (pl)",
+              "Portuguese (pt)",
+              "Punjabi (pa)",
+              "Romanian (ro)",
+              "Russian (ru)",
+              "Santali (sat)",
+              "Serbian (sr)",
+              "Sindhi (sd)",
+              "Sinhala (si)",
+              "Slovak (sk)",
+              "Slovenian (sl)",
+              "Southern Ndebele (nr)",
+              "Spanish (es)",
+              "Swahili (sw)",
+              "Swedish (sv)",
+              "Tagalog (tl)",
+              "Taita (dav)",
+              "Tamil (ta)",
+              "Telugu (te)",
+              "Thai (th)",
+              "Tswana (tn)",
+              "Turkish (tr)",
+              "Ukrainian (uk)",
+              "Urdu (ur)",
+              "Uyghur (ug)",
+              "Uzbek (uz)",
+              "Venda (ve)",
+              "Vietnamese (vi)",
+              "Welsh (cy)",
+              "Western Frisian (fy)",
+              "Yoruba (yo)",
+              "Zulu (zu)"
+            ],
+            "enumDescriptions": [
+              "`accessibility.voice.speechLanguage` first, then the language VS Code is displayed in, then English.",
+              "Code-switching, for speech that moves between languages mid-sentence.",
+              "Whatever `claudeCodeCompanion.dictationLanguageCode` says, below.",
+              "",
+              "",
+              "",
+              "",
+              "Shqip",
+              "አማርኛ",
+              "العربية",
+              "Հայերեն",
+              "অসমীয়া",
+              "Azərbaycan",
+              "Euskara",
+              "Беларуская",
+              "বাংলা",
+              "बर’",
+              "Bosanski",
+              "Български",
+              "粵語",
+              "Català",
+              "کوردیی ناوەندی",
+              "简体中文",
+              "繁體中文",
+              "Hrvatski",
+              "Čeština",
+              "Dansk",
+              "",
+              "Nederlands",
+              "",
+              "English",
+              "Eesti",
+              "Suomi",
+              "Français",
+              "Galego",
+              "ქართული",
+              "Deutsch",
+              "Ελληνικά",
+              "ગુજરાતી",
+              "",
+              "עברית",
+              "हिन्दी",
+              "Magyar",
+              "Íslenska",
+              "Bahasa Indonesia",
+              "Italiano",
+              "日本語",
+              "",
+              "Taqbaylit",
+              "",
+              "ಕನ್ನಡ",
+              "کٲشُر",
+              "Қазақ тілі",
+              "Ikinyarwanda",
+              "कोंकणी",
+              "한국어",
+              "Кыргызча",
+              "Latviešu",
+              "Lietuvių",
+              "Luganda",
+              "Dholuo",
+              "Македонски",
+              "Melayu",
+              "മലയാളം",
+              "मराठी",
+              "Монгол",
+              "नेपाली",
+              "",
+              "Norsk",
+              "ଓଡ଼ିଆ",
+              "پښتو",
+              "فارسی",
+              "Polski",
+              "Português",
+              "ਪੰਜਾਬੀ",
+              "Română",
+              "Русский",
+              "ᱥᱟᱱᱛᱟᱲᱤ",
+              "Српски",
+              "سنڌي",
+              "සිංහල",
+              "Slovenčina",
+              "Slovenščina",
+              "",
+              "Español",
+              "Kiswahili",
+              "Svenska",
+              "",
+              "Kitaita",
+              "தமிழ்",
+              "తెలుగు",
+              "ไทย",
+              "Setswana",
+              "Türkçe",
+              "Українська",
+              "اردو",
+              "ئۇيغۇرچە",
+              "O‘zbek",
+              "",
+              "Tiếng Việt",
+              "Cymraeg",
+              "Frysk",
+              "Èdè Yorùbá",
+              "IsiZulu"
+            ],
+            "default": "auto",
+            "markdownDescription": "Which language the microphone listens in. These are the languages Deepgram accepts; how well it hears each one differs. `multi` is for speech that switches between languages mid-sentence, and it can miss words that a language's own setting catches. Pick `A code you type` for a region such as `pt-BR`, and put its code in `#claudeCodeCompanion.dictationLanguageCode#`."
+          },
+          "claudeCodeCompanion.dictationLanguageCode": {
+            "type": "string",
+            "default": "",
+            "pattern": "^$|^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "patternErrorMessage": "Two or three letters, optionally a region: `pt-BR`, `en-GB`.",
+            "markdownDescription": "The language code to listen in when the list above says `A code you type`: a two or three letter code, optionally with a region, like `pt-BR` or `en-GB`. Ignored otherwise, and an empty box falls back to `Same as VS Code`.\n\nThis is a door out of the list, not a promise: Deepgram refuses a code it does not have, and the microphone says so rather than listening."
+          },
+          "claudeCodeCompanion.dictationKeyterms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Words the microphone should expect: names, tools and terms you say often, such as a product name or a library. They are sent to Deepgram as hints alongside a built-in list of common developer terms, and help most with words from another language said in the middle of a sentence. Words in Latin letters only; others are not sent."
+          },
+          "claudeCodeCompanion.dictationDevice": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "Which microphone to record from, by the name your system gives it. Empty is whatever the system uses, and so is a microphone that is not connected. Right-click the microphone in the message box to pick one from a list."
+          },
+          "claudeCodeCompanion.dictationHold": {
+            "type": "boolean",
+            "default": false,
+            "scope": "machine",
+            "markdownDescription": "Hold a key to dictate and let it go to send. It works while the Chatty panel has the focus. Right-click the microphone in the message box to turn it on and choose the key."
+          },
+          "claudeCodeCompanion.dictationHoldKey": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "The key to hold, as key codes joined by `+`: `ControlRight`, `F8`, `ControlLeft+AltLeft+KeyV`. Empty is the right Ctrl, or the right Option on a Mac. Easier to set from the microphone's own menu, where you press the key."
+          },
+          "claudeCodeCompanion.aiSessionTitles": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Name each new session after what it is about, instead of after the first line you typed. The line you typed goes on the tab immediately, and a second or two later it is replaced by the title Claude Code writes for the session.\n\nNo request is made for this: Claude Code names every session itself, and the session history shows that name either way. Turn it off to keep your own first line on the tab."
+          },
+          "claudeCodeCompanion.autosave": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Save a file you have unsaved changes in just before Claude reads or edits it. Claude reads files from disk, so without this it works on the version before your changes, and its edit and yours then collide.\n\nOnly the file Claude is about to open is saved, or the unsaved files in a folder it searches, and nothing outside the folders the session works in. Commands it runs in a shell do not save anything."
+          },
+          "claudeCodeCompanion.remoteAtStartup": {
+            "type": "boolean",
+            "default": false,
+            "scope": "machine",
+            "markdownDescription": "Put every new session on claude.ai as it opens, so it can be read and answered from your phone without pressing anything. Off by default because a session is often opened on code that is not yours to send anywhere - and because this is an inbound channel, not just a copy: whoever is signed into your claude.ai account can drive this machine. A session turned off by hand stays off, reload or not.\n\nYours to set, not a repository's: `machine` scope, so a folder you open cannot turn it on for you."
+          },
+          "claudeCodeCompanion.claudePath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "Absolute path to the `claude` executable. Leave empty to find one automatically: the copy installed with this extension in development, otherwise the one shipped by the official Claude Code extension.\n\n`machine` scope, so a folder you open cannot choose which binary this spawns."
+          }
+        },
+        "order": 1
+      },
+      {
+        "title": "Chatty: Memory & Instructions",
+        "order": 2,
+        "properties": {
+          "claudeCodeCompanion.loadMemoryBodies": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Put your saved memories in front of Claude in full, instead of only the one-line index it loads by itself.\n\nClaude Code writes one file per remembered fact and loads only `MEMORY.md`, the index. Its own recall feature, which would surface the rest, has never been seen to run. Without this, Claude knows a memory exists and has to open the file to find out what it says.\n\nBounded by the budget below, and read once per session.\n\nUser setting only: it decides how much of your personal memory enters a session, so a repository cannot turn it up through `.vscode/settings.json`.",
+            "scope": "machine"
+          },
+          "claudeCodeCompanion.memoryTokenBudget": {
+            "type": "number",
+            "default": 8000,
+            "minimum": 0,
+            "markdownDescription": "How many tokens the memories above may take. Newest first; whatever does not fit stays listed in `MEMORY.md` for Claude to read on demand, and Claude is told by name which ones were left out.\n\nA single memory larger than 40% of this is skipped outright, on the grounds that it is a document rather than a memory. `0` switches the feature off.\n\nAdd `pinned: true` to a memory's front matter to load it before the others and exempt it from that 40%. There is no opposite: a memory can be promoted, never suppressed, so Claude cannot drop a correction you gave it. Pins still spend this budget, and Claude is told when they no longer fit inside it.\n\nUser setting only: it decides how much of your personal memory enters a session, so a repository cannot turn it up through `.vscode/settings.json`.",
+            "scope": "machine"
+          },
+          "claudeCodeCompanion.excludeInstructions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "CLAUDE.md files NOT to load, as absolute paths or globs.\n\nClaude Code walks up from the open folder and loads every CLAUDE.md it passes, so a project inside a larger workspace inherits instructions that may not apply to it. Such a file can be most of the instructions a session carries.\n\nExample: `C:/work/CLAUDE.md`, or `**/vendor/CLAUDE.md`. Empty by default, since dropping instructions is a decision only their author can make."
+          }
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claude-code-companion",
+          "title": "Chatty",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "claude-code-companion": [
+        {
+          "id": "claudeCodeCompanion.sessions",
+          "name": "Sessions"
+        }
+      ]
+    },
+    "submenus": [
+      {
+        "id": "claudeCodeCompanion.editorContext",
+        "label": "Chatty"
+      }
+    ]
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
+    "@picovoice/pvrecorder-node": "1.2.9",
+    "highlight.js": "^11.12.0",
+    "mdast-util-find-and-replace": "^3.0.2",
+    "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-to-hast": "^13.2.1",
+    "micromark-extension-gfm": "^3.0.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "ws": "^8.23.2",
+    "zod": "^4.4.3"
+  },
+  "scripts": {
+    "compile": "node esbuild.js",
+    "compile:prod": "node esbuild.js --production",
+    "watch": "node esbuild.js --watch",
+    "build:webview": "vite build",
+    "build": "node scripts/make-icon.mjs && npm run compile && npm run build:webview",
+    "build:prod": "node scripts/make-icon.mjs && npm run compile:prod && npm run build:webview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.webview.json",
+    "vscode:prepublish": "npm run build:prod",
+    "dev": "npm run build && node scripts/dev.mjs",
+    "test": "vitest run",
+    "preview": "node scripts/previewServer.mjs 4321",
+    "verify": "npm run build:webview && node scripts/verify-ui.mjs",
+    "package": "npm run build && npx --yes @vscode/vsce@4.1.1 package --no-dependencies",
+    "publish:ovsx": "node scripts/publish-ovsx.mjs",
+    "gif": "node scripts/make-promo.mjs",
+    "notices": "node scripts/third-party-notices.mjs",
+    "export:public": "node scripts/export-public.mjs"
+  },
+  "devDependencies": {
+    "@types/hast": "^3.0.5",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/vscode": "^1.90.0",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^6.1.1",
+    "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3",
+    "playwright": "1.62",
+    "pngjs": "^7.0.0",
+    "remark-parse": "^11.0.0",
+    "typescript": "^5.6.0",
+    "unified": "^11.0.5",
+    "vite": "^8.3.2",
+    "vitest": "^5.0.3"
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onWebviewPanel:claudeCodeCompanion.session"
+  ]
+}

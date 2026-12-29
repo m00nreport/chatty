@@ -1,0 +1,52 @@
+name: Something is broken
+description: Chatty does something wrong, or does not do something it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw. A screenshot helps. Please remove anything private first.
+      placeholder: |
+        1. Opened a session
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Chatty version
+      description: In VS Code, open Extensions and find Chatty Powered by Claude.
+      placeholder: 0.8.19
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Linux
+        - Remote (SSH, WSL, dev container)
+    validations:
+      required: true
+  - type: dropdown
+    id: editor
+    attributes:
+      label: Where do you run it?
+      options:
+        - VS Code
+        - VS Code Insiders
+        - Cursor
+        - Windsurf
+        - VSCodium
+        - Another one
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: An error message, or your Claude Code version if you know it.

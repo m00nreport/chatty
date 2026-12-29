@@ -1,0 +1,52 @@
+# An ALLOWLIST, not a denylist, and that inversion is the point.
+#
+# This file used to list what to leave out, which meant anything new was
+# included by default - a `.env`, a `*.log`, a key someone dropped in the root
+# while debugging. It had already happened once with working files: the agent's
+# own instructions, local MCP settings, a design hook's cache, verification
+# screenshots and a scratch pad all shipped to a stranger before a line was
+# added for each. Naming what goes IN cannot fail that way.
+#
+# vsce supports exactly one of these two strategies. A "files" array in
+# package.json is the other, and it refuses to run with both - so the choice is
+# made here, where the reasoning can live beside it.
+#
+# What the extension actually needs at runtime is small: the host is a bundled
+# file, the microphone module is copied beside it, and the webview is prebuilt. Notably absent is the SDK's 337 MB
+# claude binary, which is borrowed from an existing install instead (see
+# src/claudeBinary.ts).
+
+**
+
+!dist/extension.js
+# The microphone: its thread, and the module that thread loads. esbuild.js puts
+# both there, and `test/micRecorder.test.ts` checks both are named here.
+!dist/micWorker.js
+!dist/pvrecorder/**
+!webview-dist/**
+# Named one by one rather than as !media/**, because a negation here beats any
+# later exclusion no matter where it sits in the file - so a whole-folder
+# negation makes it impossible to keep anything in media/ out of the package.
+# The first three are the ones the manifest actually points at: the marketplace
+# icon, the activity bar icon, and the New Session command's icon. The last is
+# what a session tab wears when it wants you (src/tabAttention.ts), which
+# `test/tabAttention.test.ts` checks is named here.
+!media/icon.png
+!media/icon.svg
+!media/icon-color.svg
+!media/icon-dot.svg
+
+# The manifest, and the files the Marketplace listing is built from. vsce
+# would pick most of these up on its own; naming them means a rename cannot
+# quietly drop one.
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+# The licences of what is bundled in, which ask to travel with it.
+!THIRD-PARTY-NOTICES.txt
+
+# Re-excluded after the fact, because the negations above are broad: a source
+# map is dead weight without the sources, and a production build emits none
+# anyway.
+**/*.map

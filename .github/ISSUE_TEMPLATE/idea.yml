@@ -1,0 +1,15 @@
+name: An idea
+description: Something Chatty could do, or could do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The situation you are in, more than the solution. It is fine if you do not know the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?

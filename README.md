@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/icon.png" width="112" alt="Chatty">
+  <img src="https://raw.githubusercontent.com/m00nreport/chatty/main/public/icon.png" width="112" alt="Chatty">
 </p>
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=m00nreport.claude-code-companion-vscode"><img src="https://vsmarketplacebadges.dev/version/m00nreport.claude-code-companion-vscode.svg?style=flat-square&color=ff9a8b&label=marketplace" alt="Marketplace version"></a>
   <img src="https://img.shields.io/badge/license-MIT-brightgreen?style=flat-square" alt="MIT licence">
-  <img src="https://img.shields.io/badge/VS%20Code-1.90%2B-blue?style=flat-square" alt="Requires VS Code 1.90 or newer">
+  <img src="https://img.shields.io/badge/VS%20Code-1.93%2B-blue?style=flat-square" alt="Requires VS Code 1.93 or newer">
 </p>
 
 # Chatty Powered by Claude: Subagent Tree & Live Thinking
@@ -16,6 +16,8 @@ panel that runs its own chat and shows the parts of a long run that you usually
 cannot see: what the subagents are doing right now, what the model is thinking,
 how the plan is going, and how much each step cost.
 
+![Chatty in VS Code: subagents at work, then a turn's edits and commands folding into one line](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/live-session.gif)
+
 ## What only this panel does
 
 - **Live Subagent Tree.** A big task can start smaller agents to do parts of
@@ -23,13 +25,19 @@ how the plan is going, and how much each step cost.
   if it is still working, and how many tokens it used. You can stop any one of
   them, so you always know what is going on.
 
-  ![Asking a question, then the subagent tree filling in, a workflow opening to show each of its agents with its model and tokens, and the plan pinning above them](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/live-session.gif)
+  ![Three subagents at work, one of them opened to show the subagent it started](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/subagents.gif)
+
+- **Compact work.** A long turn can be forty steps. They run by in a window of
+  five lines with a count above it, and fold into one line when the turn is
+  done. Open the line to see every step, and a step to see its diff.
+
+  ![Reads, edits and commands going by in a small window, then one line, then the diff](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/compact-work.gif)
 
 - **Live Thinking.** You can watch the model think while it works. The words
   come in slowly, so a long thought is easy to read. You can show one line, a
   few lines, or all of it.
 
-  ![The live strip showing the model's thinking as it works](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/live-thinking.png)
+  ![The model's thinking appearing word by word above the message box](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/thinking.gif)
 
 - **Task Planner.** The model makes a to-do list and keeps it at the top of the
   chat. Each step gets a check when it is done. When it finishes, you can see
@@ -37,18 +45,18 @@ how the plan is going, and how much each step cost.
   the plan is stale, there is an x to put it away - Claude is told, so it does
   not simply record the same plan again.
 
-  ![The plan pinned above the chat, and the finished plan with time and tokens for each step](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/task-planner.png)
+  ![Four steps being ticked off, then the finished plan with time and tokens for each](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/plan.gif)
 
 - **Where the session is working, and a worktree for it.** A row above the
   message box says which folder this session is in and which branch it is on,
   and follows a checkout you make in Source Control while the tab is open.
   Before you have said anything, the worktree pill is an offer: press it and
   this session moves into a git worktree of its own - same tab, same window -
-  so an agent can work on a branch while you carry on in yours. It turns
-  orange once you are in one, because the rest of VS Code still shows the main
-  checkout.
+  so an agent can work on a branch while you carry on in yours. Later on, ask
+  Claude for a worktree and it makes one itself. The pill turns orange once the
+  session is in one, because the rest of VS Code still shows the main checkout.
 
-  ![The folder and branch of a worktree the session moved into](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/worktree.png)
+  ![A branch switched in VS Code, a worktree made with the button, and one Claude made](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/worktrees.gif)
 
 - **Several folders in one window.** With more than one folder open, Claude
   works in all of them: it reads and edits in the others the way it does in
@@ -58,7 +66,7 @@ how the plan is going, and how much each step cost.
 - **Stop All.** Some agents keep working in the background after a turn ends.
   One button stops all of them at once.
 
-  ![The activity strip above the message box, and one Stop all button](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/stop-all.png)
+  ![The activity strip above the message box, and one Stop all button](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/stop-all.png)
 
 - **Send Modes - Steer, Interrupt, Queue.** You can send a message while the
   model is still working. **Steer** adds it to the work now. **Interrupt** stops
@@ -67,9 +75,9 @@ how the plan is going, and how much each step cost.
   saying it the moment Claude picks it up - so you never have to guess whether
   it landed. Until then, × takes it back and Edit puts it back in the box.
 
-  ![The Sending mid-turn menu, with Steer, Interrupt and Queue](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/send-modes.png)
+  ![The Sending mid-turn menu, with Steer, Interrupt and Queue](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/send-modes.png)
 
-  ![A sent message marked in queue](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/queued-message.png)
+  ![A sent message marked in queue](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/queued-message.png)
 
 - **Slash commands show their work.** A command like `/code-review` does its
   thinking in a session of its own. Instead of a long silence, you get a box
@@ -77,13 +85,13 @@ how the plan is going, and how much each step cost.
   runs, what it concludes. It is drawn differently from the agents Claude
   starts for itself, because this one is something you asked for by name.
 
-  ![A slash command in a box of its own, with the tools it ran](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/forked-skill.png)
+  ![A slash command in a box of its own, with the tools it ran](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/forked-skill.png)
 
 - **Remote Control.** Turn on one switch to open the session in the Claude app
   on your phone. From the phone you can type, allow a tool, change the model, or
   stop the work. It is full control, not just reading.
 
-  ![The message box with Remote switched on](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/remote.png)
+  ![The message box with Remote switched on](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/remote.png)
 
 - **Claude sees your VS Code terminals.** Ask what is running and it looks: the
   command, how long it has been going, what it printed, and how it ended. So it
@@ -91,10 +99,12 @@ how the plan is going, and how much each step cost.
   paste it, and it will not start a second server on a port you already have
   one on. Only the terminals inside VS Code - a separate console window is
   invisible to it - and one that was already open before the window started is
-  reported as unreadable rather than as idle. There is a switch in Settings if
-  you would rather it did not look.
+  reported as unreadable rather than as idle. It can also run a command in a
+  terminal of its own where you can watch it, and asks first the way it does for
+  any other command. There is a switch in Settings if you would rather it did
+  neither.
 
-  ![Claude listing what runs in the editor's terminals and what each one is doing](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/terminal-awareness.png)
+  ![Claude reading why a dev server is down, asking to start it on another port, and starting it](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/terminals.gif)
 
 - **Files Claude wants you to see, right in the chat.** A screenshot it took, a
   screen recording, a report it wrote: instead of opening a folder for you to
@@ -103,7 +113,7 @@ how the plan is going, and how much each step cost.
   Any other file gets a card that opens it in VS Code or shows it in its
   folder. Ask it to show you a file and it does the same.
 
-  ![A screenshot and a Markdown report Claude put in the chat, each with Copy, Save as, Show in folder and Open](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/file-previews.png)
+  ![Two pictures and a rendered Markdown file in the chat](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/file-previews.gif)
 
 - **Messages between sessions.** Claude can send a message to another Claude
   session on your machine - a tab beside this one, or one working in a different
@@ -112,16 +122,14 @@ how the plan is going, and how much each step cost.
   click it, so a long exchange between two of them does not take over the
   screen, and what Claude sends is shown the same way.
 
-  ![A message from another Claude session, and the reply going back](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/session-messages.png)
-
-  ![The same message opened, showing what was said](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/session-message-open.png)
+  ![One session asking another a question and getting the answer](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/sessions.gif)
 
 - **Workflows as a table.** When a run fans out to many agents at once, each one
   gets a row: what ran, which model, the tokens, the time, with a tick when it
   is done. Hover a row to see the prompt that agent was sent and what it
   answered.
 
-  ![A workflow as a table: one row per agent, with model, tokens and time](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/workflow-table.png)
+  ![Four reviewing agents finishing one by one, then two that fix what they found](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/workflow.gif)
 
 - **Radio.** Music in a strip above the message box while Claude works. Point at
   the strip and press + to pick from popular stations by genre or search the
@@ -132,34 +140,36 @@ how the plan is going, and how much each step cost.
 ## Everything the official extension does, too
 
 - Chat in an editor tab, with live Markdown replies and code blocks you can copy
-- Asks you before it runs a tool
+- Asks you before it runs a command
 
-  ![A permission card asking before a command runs](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/permission.png)
+  ![A permission card asking before a command runs](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/permission.png)
 
-- Shows file changes as a diff, and lets you undo them
+- Shows a file while it is being written, and the change as a diff you can undo
 
-  ![A file change as a diff, with Discard and Open](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/file-edits.png)
+  ![A test file appearing line by line in the chat](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/code.gif)
+
+  ![A file change as a diff, with Discard and Open](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/file-edits.png)
 
 - Plan mode: you see and agree the plan before the work starts
 - Slash commands - agents, skills, and more
 - Add files with `@`, paste or drop images, and send the file you have open
 
-  ![Files attached to the message box as chips](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/attachments.png)
+  ![Files attached to the message box as chips](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/attachments.png)
 
 - Answer the model's questions right in the panel
 
-  ![A question card with four options, one of them Other](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/questions.png)
+  ![A question card with four options, one of them Other](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/questions.png)
 
 - Shows the cost, the tokens, and how full the context is
 
-  ![The cost, token, context and plan-limit meters on the message box](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/usage-meters.png)
+  ![The cost, token, context and plan-limit meters on the message box](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/usage-meters.png)
 
 - Past sessions: open, rename, and go back to them
 
-  ![The opening screen, listing recent sessions](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/session-history.png)
+  ![The opening screen, listing recent sessions](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/session-history.png)
 
-- Voice input (dictation), on your own Deepgram key -
-  [how to set it up](#for-the-microphone-a-deepgram-key)
+- Voice input (dictation), on your own Deepgram key. Hold a key while you talk
+  and let it go to send - [how to set it up](#for-the-microphone-a-deepgram-key)
 - Follows your VS Code theme, light or dark
 
 ## Small things you feel every day
@@ -167,23 +177,23 @@ how the plan is going, and how much each step cost.
 - **Web search with its sources.** When the model searches the web, you see how
   many sources it found and which sites they came from. Click one to open it.
 
-  ![A web search showing how many sources it found and which sites](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/web-search.png)
+  ![A web search showing how many sources it found and which sites](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/web-search.png)
 
 - **File names you can click.** When the model writes a file name in its answer,
   the panel checks that the file is really there and makes it a link. Click it
   to open the file, at the right line.
 
-  ![An answer with a code block and file names drawn as links](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/clickable-paths.png)
+  ![An answer with a code block and file names drawn as links](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/clickable-paths.png)
 
 - **A line where the chat was compacted.** When old messages are summarised to
   free up room, you see where it happened and how much was saved.
 
-  ![A line across the chat saying where it was compacted and how much was saved](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/compaction.png)
+  ![A line across the chat saying where it was compacted and how much was saved](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/compaction.png)
 
 - **You know it is waiting, not stuck.** If the model has to wait or try again,
   the panel says that instead of looking frozen.
 
-  ![Lines saying it is retrying, and when each limit resets](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/waiting.png)
+  ![Lines saying it is retrying, and when each limit resets](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/waiting.png)
 
 - **Your own answer to a question.** Every question card has an "Other" row, so
   you are never stuck with only the options the model thought of.
@@ -198,7 +208,7 @@ how the plan is going, and how much each step cost.
 - **What it recalled from memory.** When Claude reads something out of its
   memory, the panel shows which files it came from and what it took from each.
 
-  ![A fold showing what was recalled from memory, and from which files](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/memory.png)
+  ![A fold showing what was recalled from memory, and from which files](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/memory.png)
 
 - **An arrow back to the newest message.** Scroll up a long way and it appears
   over the chat. Click it to come back; it goes away by itself once you are
@@ -234,7 +244,7 @@ Open the settings menu in the message box to set:
   session.
 - **Radio** - the radio strip above the message box (see above).
 
-![The model menu, with the models Claude Code offers and older ones you add yourself](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/settings-models.png)
+![The model menu, with the models Claude Code offers and older ones you add yourself](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/settings-models.png)
 
 - **Appearance** - turn parts of the panel on or off:
   - **Activity strip** - the live strip and subagent list above the box
@@ -249,9 +259,9 @@ Open the settings menu in the message box to set:
     chain off, and the other way round
   - **File previews** - Claude can show you a file right in the chat
   - **Microphone** - speak into the message box instead of typing. Off until
-    you turn it on; see the last section of this page for why. It switches
+    you turn it on; it needs [a key of your own](#for-the-microphone-a-deepgram-key). It switches
     itself off when you send, after 30 seconds without words, and after two
-    minutes at most.
+    minutes at most. Right-click it for its own options.
   - **Remote and Device** - the two controls that reach other devices. One
     that is connected stays on screen either way.
   - **Folder, branch, worktree** - the strip above the message box
@@ -261,24 +271,31 @@ Open the settings menu in the message box to set:
     doing. Off until you turn it on: Claude Code writes each line with an
     extra request for every running subagent
 
-![The Appearance menu, with a switch for each part of the panel](https://raw.githubusercontent.com/m00nreport/claude-code-companion/main/public/features-images/settings-appearance.png)
+![The Appearance menu, with a switch for each part of the panel](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/settings-appearance.png)
 
-Next to the menu you can also set the **permission mode** - ask before each
-tool, allow edits, or allow everything.
+Next to the menu you can also set the **permission mode**:
+
+- **Ask for commands** - the one you start with. Edits to files in your
+  folders go ahead; commands and web access ask first
+- **Plan mode** - Claude works out a plan and waits for you to agree
+- **Read only** - no edits and no commands
+- **Allow everything** - nothing asks
+
+A new tab opens in the mode you chose last, in any folder.
 
 ## What it needs
 
 Claude Code itself. If you use the official extension, you already have it. If
-not, install it once:
+not, install it once. On macOS and Linux:
 
 ```
 curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-or with npm:
+On Windows, in PowerShell:
 
 ```
-npm install -g @anthropic-ai/claude-code
+irm https://claude.ai/install.ps1 | iex
 ```
 
 If your copy is in a special place, set `claudeCodeCompanion.claudePath` in
@@ -300,6 +317,18 @@ The key is kept in VS Code's secret storage. **Chatty: Set Deepgram Key**
 replaces it and **Chatty: Forget Deepgram Key** removes it. What it costs past
 the free credit is Deepgram's to say: [deepgram.com/pricing](https://deepgram.com/pricing).
 
+Right-click the microphone to choose:
+
+- **Microphone** - which one to record from.
+- **Language** - the language you speak.
+- **Hold to talk** - hold a key while you talk and let it go to send. The key is
+  the right Ctrl, or the right Option on a Mac, and **Key** changes it to
+  another key or a combination. It works while the Chatty panel has the focus.
+  Letting go sends only if you said something. Backspace, pressed while you
+  hold (Delete on a Mac), throws away what you said.
+
+![Words appearing in the message box while somebody talks, and going out as a message](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/hold-to-talk.gif)
+
 ## Getting started
 
 Click the Chatty icon on the left side bar and start a new
@@ -316,6 +345,9 @@ session. It opens in an editor tab. You can also press `Ctrl+Alt+C`
   for.
 - `claudeCodeCompanion.dictationKeyterms` - names and terms the microphone
   should expect, such as a product or a library you say often.
+- `claudeCodeCompanion.dictationDevice`, `claudeCodeCompanion.dictationHold`,
+  `claudeCodeCompanion.dictationHoldKey` - what the microphone's right-click
+  menu sets.
 - `claudeCodeCompanion.autosave` - save a file you have unsaved changes in just
   before Claude reads or edits it, so it works on what you see. On by default.
 - `claudeCodeCompanion.remoteAtStartup` - open every new session on claude.ai
@@ -329,24 +361,30 @@ This panel is a window onto Claude Code, not a second way into Claude. Nearly
 everything here works by running the `claude` program exactly as Anthropic
 published it, and drawing what it reports.
 
-- **It never asks you for a password, a token or an API key**, and it reads
+- **It never asks you for a Claude password, token or API key**, and it reads
   none to run a session. Signing in happens in Claude Code's own flow, in your
   browser, on Anthropic's pages. Your usage is billed to you by Anthropic under
   the plan you already have.
 - **There is no account here and no server here.** This extension has no
   backend, nothing to sign up for, and nowhere of its own to send anything.
 - **No telemetry, no analytics, no crash reporting.** There is no such library
-  in it, and the panel itself cannot reach the network - it is loaded under a
-  `default-src 'none'` Content Security Policy, with one opening: audio from
-  the radio stations you choose, while Radio is on. Claude Code itself
-  follows VS Code's telemetry setting: turn it off there, and the sessions this
+  in it, and the panel itself is loaded under a `default-src 'none'` Content
+  Security Policy, with one opening: audio and video over HTTPS, which the
+  radio needs. The panel uses it only for the stations you pick. Claude Code
+  itself follows VS Code's telemetry setting: turn it off there, and the sessions this
   panel starts send no usage metrics or error reports.
-- **Nothing of yours is uploaded, indexed or copied anywhere** beyond what
-  Claude Code itself does with the folder you opened.
-- **What it keeps, it keeps on this machine**, in VS Code's own storage: your
-  settings, the model list, the rate-limit figures on the bar, any image you
-  drop on the message box, and the radio stations you saved. That is the whole
-  list.
+- **Nothing of yours goes anywhere** beyond what Claude Code itself does with
+  the folder you opened. Two things go into a session that Claude Code does not
+  add by itself, and you can switch both off: your saved memories in full rather
+  than as a list (`claudeCodeCompanion.loadMemoryBodies`), and what your VS Code
+  terminals print, when Claude asks to read them (Settings > Terminals).
+- **What it keeps, it keeps on this machine**, in VS Code's own storage. That
+  is your settings, the last lists of models, skills and agents, the usage
+  figures on the bar, which notices and plans you closed, your radio stations,
+  copies of files you dropped that had no path of their own and of videos shown
+  in the chat, and what each workflow said about its agents, with short previews
+  of their prompts and answers. The copies and the workflow notes are deleted
+  after a week.
 
 Two features are the exception, and both are **off until you turn them on**:
 
@@ -368,6 +406,22 @@ sign-in is never read by it.
 Code to open the session on claude.ai itself, under its own sign-in, the same
 way Anthropic's own extension does. It is a two-way channel all the same:
 anyone signed in to that account can then drive this computer.
+
+**Device** (the button beside it) goes further. It runs Claude Code's own
+`claude rc`, so you can start new sessions in this folder from claude.ai or the
+Claude app. It is off until you press it. After that it comes back when you
+open the same folder again, until you switch it off.
+
+## Source and licence
+
+The source is on [GitHub](https://github.com/m00nreport/chatty),
+so everything above can be checked. That is also the place for a bug or an idea.
+
+Chatty's own code is under the MIT licence. It does not cover the Claude Agent
+SDK, which comes under
+[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance), or
+the other packages built in, which are listed with their licences in
+`THIRD-PARTY-NOTICES.txt`.
 
 Not affiliated with, endorsed by or sponsored by Anthropic. Claude and Claude
 Code are Anthropic's.

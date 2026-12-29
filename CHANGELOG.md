@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.8.19
+
+### Added
+
+- **Hold to talk.** Hold a key while you talk and let it go to send. Right-click the microphone to turn it on and choose the key; it starts as the right Ctrl, or the right Option on a Mac.
+- The microphone's right-click menu also picks which microphone to record from and the language.
+- Dictation offers every language Deepgram accepts, 101 instead of 20, with a search box.
+
+### Changed
+
+- **The source is on GitHub**, at [m00nreport/chatty](https://github.com/m00nreport/chatty).
+- The microphone records with an open-source module that comes with Chatty, so it no longer needs the official Claude Code extension. The download is larger for it, 2.6 MB instead of 0.9.
+- **Move to background** shows only on the row you point at.
+- Dictated words fade in as they are heard, the way thinking does.
+- In a narrow panel Send stays beside the other controls while there is room, and the worktree label is always in sight.
+- A permission card for an MCP tool shows everything the tool was given, not one field of it. For a built-in tool it also names what else matters: the folder of a search, the hosts a command may reach, a command outside the sandbox.
+- With Compact work on, text between two steps stays in full from 150 characters.
+- VS Code 1.93 or newer is needed.
+
+### Security
+
+- On Windows, Claude naming a file on another computer could make Windows sign in to it before you had answered.
+- On Windows, a `git.exe` in the root of the open folder was run.
+- A permission card that came up while you were typing could be approved by the next space or Enter.
+- A command on a permission card shows its invisible characters, and says when there is more of it below.
+- With Planning, Terminals or File previews off, a project's own MCP server with the same name was not asked about.
+- A file name in a notification could be a link that runs a command.
+
+### Fixed
+
+- Claude Code was not found in Cursor, Windsurf, VSCodium, VS Code Insiders and remote windows with only the official extension installed.
+- When the microphone or Deepgram failed, the reason was gone before you could read it. It now stays above the message box.
+- A row opened near the end of the chat slid up, sometimes out of the panel. It stays where you pressed it.
+- Esc during dictation kept the words said before a pause.
+- The sign-in terminal follows VS Code's telemetry setting.
+
 ## 0.8.17
 
 ### Fixed

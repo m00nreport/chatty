@@ -1,0 +1,5708 @@
+/*
+ * Everything here is painted from VS Code's own theme variables, so the panel
+ * follows whatever theme the user picked instead of shipping its own palette.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: transparent;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 0;
+}
+
+/* ---------------------------------------------------------------- transcript */
+
+/* One measure for the whole column: an unconstrained transcript is unreadable
+   on a wide monitor, and a narrow composer under a full-width transcript looks
+   detached. --measure keeps them on the same axis. */
+:root {
+  --measure: 860px;
+  /* The composer's radius. The transcript borrows it so the conversation and
+     the field it is typed into share one shape instead of each having its own. */
+  --radius: 8px;
+  /* And the smaller shapes that live inside it. Four steps because four is
+     what the panel actually uses: a chip or an icon button (xs), a small
+     control (sm), a row or a menu (md), a card (--radius). They were written
+     as literals - 3px, 4px and 6px twenty-five times between them - which is
+     how two controls of the same size end up a pixel apart for no reason. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  /* A stadium, not a circle: 50% draws an ellipse on anything wider than it is
+     tall, while a radius larger than the shape can use simply clamps. The four
+     genuine circles keep 50%, which is what they want. */
+  --radius-pill: 999px;
+  /* The neutral film a control lays over whatever it is sitting on. Grey at an
+     alpha rather than a theme colour, so it darkens a light theme and lightens
+     a dark one from one declaration.
+
+     0.12 because that is what four of the six hover sites already used; the
+     other two had drifted to 0.1 and 0.14, which nobody chose - they were the
+     fallbacks of a token that was never defined. */
+  --overlay-hover: rgba(127, 127, 127, 0.12);
+  /* Heavier, for a control whose own hover sits on top of a surface that is
+     already hovered - the buttons inside a session-history row, where two
+     films at the same weight leave the button barely distinguishable from the
+     row it is in. Reach for it only when there is a film underneath. */
+  --overlay-press: rgba(127, 127, 127, 0.18);
+  /* The pointed-at row in a menu. Grey, from the theme's toolbar hover, and
+     deliberately NOT VS Code's menu selection colour: that is #0078d4 in
+     Dark Modern, and a blue row was the only blue in a panel drawn in greys,
+     orange and green. Over the menu's #1f1f1f it lands on the cards' #313131. */
+  --menu-highlight: var(--vscode-toolbar-hoverBackground, var(--overlay-press));
+  /* The extension's own colour, the one the icon is drawn in. It marks what
+     belongs to this panel - its focus ring, its spinner, the edge of the blocks
+     it pins over the transcript. Status colours are deliberately left alone:
+     green for done and red for failed carry meaning, not branding, and dyeing
+     them salmon would trade information for consistency.
+
+     The icon's own salmon (scripts/make-icon.mjs, and
+     test/accentContrast.test.ts holds the two together). */
+  --brand: #ff9a8b;
+  /* The brand is too light to draw with as it is: 2.05:1 on a white surface,
+     under even the 3:1 a graphic owes. So the panel draws with it mixed into
+     the theme's own foreground, the way the warning inks below are mixed -
+     #ebaea5 on a dark theme (8.73:1 on #1f1f1f) and #b1746b on a light one
+     (3.77:1 on #ffffff). One declaration, both themes, no theme hook. */
+  --accent: color-mix(in srgb, var(--brand) 60%, var(--vscode-foreground));
+  /* A filled button is the brand itself, with dark ink on it: 8.04:1, and
+     9.02:1 for the lighter hover. Asked for by the owner on 2026-10-13 - the
+     first salmon version walked the hue down to carry white text (#b8463b),
+     and it read as brick red, a different colour from everything around it.
+     The catch is the edge: a light fill on a light theme is 2.05:1 against
+     white, so a filled button draws its outline in `--accent`, which the
+     light theme darkens to 3.77:1. */
+  --accent-fill: var(--brand);
+  --accent-fill-hover: #ffaa9d;
+  /*
+   * Two inks for a number that has become a warning, and the reason they are
+   * mixed rather than picked - and the reason the hue is a diagnostics colour
+   * rather than a chart one, which it was not at first.
+   *
+   * A single literal hex cannot work regardless of the hue chosen: the panel
+   * has no light/dark hook of its own, so a colour has to be readable on
+   * #1f1f1f and on #ffffff from one declaration, and a warm orange bright
+   * enough for the dark surface reads as under 3:1 on the light one. Mixing
+   * the hue with the theme's OWN foreground fixes that in one line, because
+   * that token is the thing which actually flips: #cccccc under a dark theme
+   * lightens the ink, #3b3b3b under a light one darkens it.
+   *
+   * The hue itself was --vscode-charts-orange / --vscode-charts-red at first,
+   * and that was wrong for a reason contrast alone does not catch: charts.* is
+   * a token almost no theme sets. Verified 2026-08-26 against a real report -
+   * the context pill rendering BLUE on a custom theme - by reading the
+   * installed akamud.vscode-theme-onedark's own theme JSON: it defines
+   * neither charts.orange nor editorWarning.foreground, so whichever a theme
+   * leaves unset is entirely VS Code's own fallback. For charts.* that
+   * fallback landed on blue, because it is a rarely-touched token with no
+   * guaranteed independent default. editorWarning.foreground / editorError.
+   * foreground are the colours the editor's own squiggly underlines use, so
+   * VS Code gives them concrete literal defaults - #cca700 dark / #bf8803
+   * light, #f14c4c / #e51400 - independent of any other token a theme did or
+   * did not set, and a theme that DOES tune its diagnostics colours (most
+   * polished ones do, since unstyled squiggles are the first thing an author
+   * notices) carries that choice through here too.
+   *
+   * Measured at the ratios below, against both the editor background and the
+   * composer surface: amber 6.43:1 dark / 5.10:1 light, red 4.91:1 / 7.93:1.
+   * The neighbouring --vscode-descriptionForeground, which is what this pill
+   * is the rest of the time, sits at 4.80 and 4.88 against the same worst
+   * surface - so this is the bar the row already holds itself to rather than
+   * a new one.
+   *
+   * `in srgb` on purpose: it is what test/statContrast.test.ts recomputes, and
+   * a perceptual space would make the pinned numbers approximate.
+   */
+  --stat-warn: color-mix(in srgb, var(--vscode-editorWarning-foreground) 60%, var(--vscode-foreground));
+  --stat-danger: color-mix(in srgb, var(--vscode-editorError-foreground) 55%, var(--vscode-foreground));
+  /* The label on one of those fills. Not a theme colour and does not flip -
+     the fill does not flip either, so the ink belongs to it rather than to the
+     theme, and naming it says so. */
+  --on-accent: #1f1f1f;
+  /* One focus ring for the whole panel. Written out eleven times, and a ring
+     that differs between two controls reads as a rendering bug rather than as
+     a choice. The offset stays at each site: 2px where there is room, 1px on
+     the controls too tight for it. */
+  --focus-ring: 2px solid var(--accent);
+  /*
+   * One surface for everything that sits on the conversation: a pin, a card,
+   * a bubble, the composer. They were four different colours - input
+   * background, code-block background, an 8% foreground mix and a hover
+   * overlay - for things that are all the same thing, which is why the panel
+   * read as assembled from parts.
+   */
+  --surface: var(--vscode-input-background);
+  /* And one step in, for a block INSIDE a card: a command, a code block. */
+  --surface-sunken: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.1));
+
+  /* What lifts a menu off the transcript. Built on the theme's own widget
+     shadow, like the pinned strip's, so a light theme gets the softer one it
+     asks for instead of the flat black these were hardcoded to. `-deep` is for
+     a surface covering something rather than sitting beside it - the lightbox,
+     and the Settings menu. */
+  --shadow-popup: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
+  --shadow-popup-deep: 0 8px 32px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.5));
+
+  /* Code's face, everywhere it appears - a command, a diff, a path, a token
+     count. Thirteen sites wrote it out and three of those had lost the
+     `monospace` fallback, so on a machine where the editor font is unset they
+     were quietly proportional. */
+  --mono: var(--vscode-editor-font-family, monospace);
+
+  /*
+   * Five inks for code, and no sixth.
+   *
+   * A webview is given the workbench colours, never the editor's token
+   * colours - there is no `--vscode-*` for "how this theme paints a keyword".
+   * The debugger's value inks are the closest thing the registry has: every
+   * theme carries them, they are the colours it shows a string, a number and a
+   * boolean in, and they flip with the theme without a media query here.
+   * Anything they do not cover falls back to plain foreground rather than to a
+   * literal, because a literal picked for one theme is wrong in the other.
+   *
+   * Five roles rather than a full grammar: comment, keyword, string, number,
+   * name. Past that the colours stop distinguishing and start decorating.
+   */
+  --syntax-comment: var(--vscode-descriptionForeground, inherit);
+  --syntax-keyword: var(--vscode-debugTokenExpression-boolean, var(--vscode-charts-blue, inherit));
+  --syntax-string: var(--vscode-debugTokenExpression-string, var(--vscode-charts-orange, inherit));
+  --syntax-number: var(--vscode-debugTokenExpression-number, var(--vscode-charts-green, inherit));
+  --syntax-name: var(--vscode-debugTokenExpression-name, var(--vscode-charts-purple, inherit));
+
+  /* Short enough to feel immediate, long enough to be seen. */
+  --motion: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The column is drawn by the container, not by each child. Setting a max-width
+   on every child meant any child with a width of its own overrode it - which is
+   how the user's bubble ended up 85% of the whole panel while everything around
+   it stopped at the measure. With the padding here, children simply align
+   inside the column. */
+/* Holds the scroller and nothing else, so the jump button has something to be
+   positioned against that ends exactly where the transcript ends - whatever is
+   pinned below it that day. `min-height: 0` is not decoration: without it a
+   flex child refuses to shrink past its content and the scroller stops
+   scrolling. */
+.stream-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Back to the newest message, when the reader has scrolled away from it.
+   Nothing else in the panel floats over the transcript - `.lightbox` is the
+   only other thing that leaves the flow, and it is fixed to the window - so
+   this is anchored to `.stream-wrap` above and stays inside the transcript's
+   own column rather than against the window edge. */
+.jump-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  /* The composer's surface, so the one round thing floating over the transcript
+     is the same colour as the box it points at. The menu pair was here first
+     and read too light against a dark transcript - reported 2026-09-02.
+
+     Whatever it is painted with has to be declared in `scripts/themes.mjs` or
+     `test/themeTokens.test.ts` fails: the editor-widget pair was an earlier
+     guess and was refused for exactly that, so the button would have fallen
+     back to nothing and still screenshotted fine.
+     The shadow is a token as well - a literal black one is invisible on a dark
+     theme and heavy on a light one. */
+  border: 1px solid var(--vscode-menu-border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--vscode-foreground);
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+  cursor: pointer;
+}
+
+.jump-bottom:hover,
+.jump-bottom:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The panel's one caret, pointed down. It is drawn as a right-pointing
+   triangle out of borders, so this is a rotation rather than a second glyph -
+   one arrow shape in the panel means one thing. */
+.jump-bottom > .caret {
+  transform: rotate(90deg);
+  opacity: 1;
+}
+
+.stream {
+  flex: 1;
+  overflow-y: auto;
+  /* The pinned strip below - the plan, the running subagents, the live status -
+     is a separate region, and 8px did not say so: the last line of an answer
+     read as part of the panel under it. Twice the 12px between messages, so
+     the grouping is legible rather than merely present. */
+  padding-block: 16px 24px;
+  padding-inline: max(16px, calc((100% - var(--measure)) / 2));
+  display: flex;
+  flex-direction: column;
+}
+
+/* One element holding everything that scrolls, so its height can be watched.
+   The list renders a fragment, so without this there is no single node whose
+   growth means "the conversation got taller". */
+.stream-content {
+  /* Named because a leaving draft has to give exactly this much back. */
+  --stream-gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--stream-gap);
+  /* Fills the scroller when the conversation is short, which is what keeps the
+     empty state centred. */
+  flex: 1;
+}
+
+/* The room kept at the transcript's foot (`bottomSlack.ts`). Its height is
+   written by the follow effect frame by frame, so it carries no transition of
+   its own: it moves exactly as much as the strip it stands in for. */
+.stream-slack {
+  flex: none;
+  height: 0;
+}
+
+/* Everything pinned below the transcript keeps the transcript's column. A
+   panel missing from this list spans the whole window and reads as belonging
+   to the editor rather than to the conversation. */
+.live-agents,
+.live,
+.plan,
+.asks.pinned,
+.banner,
+.radio-strip,
+.composer-place,
+.composer {
+  width: 100%;
+  max-width: var(--measure);
+  /* Every pinned block shares one column. Declared as a shorthand so a later
+     `margin: 0 12px` in a block's own rule cannot silently re-anchor it left -
+     which is exactly what knocked the activity strip out of alignment. */
+  margin-inline: auto;
+}
+
+/* What a tab shows while its conversation is being read off disk. Without it
+   the panel is briefly empty, and empty means the history list - so picking a
+   session flashed the list it had just been picked from. */
+.restoring {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.empty-title {
+  text-align: center;
+}
+
+.empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+  line-height: 1.6;
+}
+
+/* A warning about the session's set-up, above the title: the one line the
+   opening screen draws from the transcript. Held off the title by the same
+   space the history list keeps below it, or it read as part of the title. */
+.empty > .turn-note {
+  margin-bottom: 28px;
+}
+
+/* "What can Chatty do?" - a link, not a button: one line under the title, in
+   the accent, so it offers the tour without turning the opening screen into a
+   welcome. Drawn by the accent-link rule beside `button.peer-name`. */
+.empty-tour {
+  margin-top: 4px;
+}
+
+.turn-user {
+  position: relative;
+  align-self: flex-end;
+  max-width: 85%;
+  width: fit-content;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--vscode-input-border, transparent);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* In the margin beside the bubble, above Rewind, and it was INSIDE until
+   2026-08-30.
+
+   The old reasoning was that a status appearing and vanishing in the margin
+   unasked reads as a glitch, so it belonged on its own line in the bubble.
+   What that cost is what got it moved: the line exists only while the message
+   waits, so Claude taking the message shortened the bubble and pulled the
+   whole transcript up under the reader. Reserving the line instead was tried
+   first and works, but leaves an empty row under every message forever.
+
+   Out here it costs the bubble no height at all, in either state - which is
+   the thing that was actually being complained about. Unlike Rewind it does
+   not wait for a hover: an action may be offered quietly, a status has to be
+   readable when nobody is pointing at it.
+
+   In Rewind's own slot rather than above it, asked for 2026-08-30 - the two
+   are never on screen together, because a message still in the queue has
+   started no turn to rewind, and the component says so. One position for the
+   margin means a one-line bubble is not overhung by anything. */
+.turn-queued {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  /* The status and the two ways to take the message back (Edit, x) share
+     the slot: the status while nobody points at the message, the buttons
+     while somebody does - the same hover Rewind waits for. Stacked in one
+     grid cell, so the slot is as wide as the wider of the two and nothing
+     moves when they swap. */
+  display: inline-grid;
+  justify-items: end;
+  align-items: center;
+}
+
+.turn-queued > * {
+  grid-area: 1 / 1;
+  transition: opacity 0.12s ease;
+}
+
+/* Opacity rather than display, so Tab still reaches the buttons, and focus
+   brings them up the way it brings up Rewind. */
+.turn-queued-actions {
+  display: inline-flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.turn-user:hover .turn-queued-actions,
+.turn-queued:focus-within .turn-queued-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Out of the way of the pointer too, not only out of sight: at opacity 0
+   the label is painted ABOVE the buttons sharing its cell (opacity below 1
+   makes a stacking context, which paints over the in-flow sibling), so it
+   caught every press meant for Edit. */
+.turn-user:hover .turn-queued-label,
+.turn-queued:focus-within .turn-queued-label {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Asked, not yet answered: the CLI takes a moment to say yes or no. */
+.turn-queued-action[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A pulse rather than a spinner: the panel's spinner means "in progress", and
+   this is the opposite of progress - the message is doing nothing at all. */
+.turn-queued-label::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  animation: queued-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes queued-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-queued-label::before {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* Outside the bubble, on the empty side of the transcript: putting it inside
+   would reflow the message every time it appeared. Quiet until the message is
+   under the pointer, because undoing a turn is not something to invite.
+
+   A reply's Copy wears the same quiet chip, laid over the reply's own lower
+   right corner and only while the reply is under the pointer. Inside the
+   reply's box, not below it: hung in the gap it sat over the user's next
+   bubble and read as that bubble's button, and a row of its own cost every
+   reply a line of empty space. Not selectable, so a selection dragged across
+   the transcript does not pick up the word "Copy" with it.
+
+   A file card's buttons wear the same chip, always visible: on a card the
+   buttons are the point, not something to find on hover. One rule for the
+   look, so the chip cannot drift between the two. */
+.turn-rewind,
+.turn-queued-action,
+.turn-copy,
+.quote-copy,
+.file-preview-action,
+.selection-bar-action {
+  padding: 1px 7px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-sm);
+  background: var(--vscode-editor-background);
+  color: var(--vscode-descriptionForeground);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.turn-rewind,
+.turn-copy,
+.quote-copy {
+  position: absolute;
+  font-size: 0.85em;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.turn-rewind {
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+
+.turn-copy,
+.quote-copy {
+  user-select: none;
+}
+
+.turn-copy {
+  bottom: 0;
+  right: 0;
+}
+
+/* Copy and Reply over a selection in a reply (SelectionBar.tsx). Fixed, and
+   placed by script over the selection's own box. Two buttons standing on
+   their own, no tray behind them - the owner's call: each already wears the
+   reply's Copy chip, border and background, so a panel around them was a
+   second frame saying the same thing. */
+.selection-bar {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  gap: 6px;
+  user-select: none;
+}
+
+.selection-bar-action {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85em;
+}
+
+/* The part of an answer a message replied to, above the message. The
+   transcript's own blockquote, so it reads as the quote it was sent as, and
+   held to three lines: the reply it came from is on screen above it. */
+.turn-user-quote {
+  margin-bottom: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--vscode-panel-border);
+  color: var(--vscode-descriptionForeground);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+/* A quote sent on its own: the whole bubble, so nothing to keep apart from. */
+.turn-user-quote-alone {
+  margin-bottom: 0;
+}
+
+/* A quote's own Copy, at its upper right: the lower right is where the
+   reply's Copy sits whenever the quote is the reply's last block. */
+.quote-copy {
+  top: 4px;
+  right: 4px;
+}
+
+.turn-user:hover .turn-rewind,
+.turn-rewind:focus-visible,
+.turn-text:hover .turn-copy,
+.turn-copy:focus-visible,
+.md blockquote:hover > .quote-copy,
+.quote-copy:focus-visible {
+  opacity: 1;
+}
+
+.turn-rewind:hover,
+.turn-queued-action:hover:not([aria-disabled='true']),
+.turn-copy:hover,
+.quote-copy:hover,
+.file-preview-action:hover,
+.file-preview-action:focus-visible,
+.selection-bar-action:hover,
+.selection-bar-action:focus-visible {
+  color: var(--vscode-foreground);
+  border-color: var(--accent);
+}
+
+/* A message that crossed between this session and another Claude session.
+
+   A bubble, the same one the user's own messages are drawn in, because that is
+   what it is: somebody's message. What separates it from those is the side it
+   sits on and the line naming who it was with - not decoration. It was an
+   accent bar down the edge for one round and that is exactly what it looked
+   like, a generic callout stuck onto a panel that draws nothing else that way. */
+.peer-message {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 7px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--vscode-input-border, transparent);
+}
+
+/* A send sits where the user's own bubbles sit. Direction is the whole of the
+   difference, so it is carried by position and by one word, `to`. */
+.peer-message.is-out {
+  align-self: flex-end;
+}
+
+/* Shut, the whole card is this one line; open, the body appears under it. The
+   name and the preview share the row, so a long sentence is cut by the panel's
+   width rather than by a character count. */
+details.fold.peer-message > summary {
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85em;
+}
+
+/* Open, the preview and the body are the same sentence twice - these messages
+   are short enough that the one-liner is not a summary of anything, it IS the
+   message. Only on this card: a Thinking preview is a genuine heading over
+   something much longer, and hiding it there would take a heading away. */
+details.peer-message[open] > summary > .fold-preview {
+  display: none;
+}
+
+/* Claude's own colour, and the only colour on the card. Deliberately NOT one
+   of `.dot`'s status colours: this dot reports nothing that can change, so
+   green would read as "working" or "succeeded".
+
+   Written `.dot.peer-dot` for the same reason `.dot.running` is: a bare
+   `.peer-dot` ties on specificity with the base `.dot`, which sits LOWER in
+   this file and therefore won - the dot came out grey and was reported that
+   way. Two classes also make it order-proof against the next rule moved. */
+.dot.peer-dot {
+  background: var(--accent);
+  animation: none;
+}
+
+.peer-label {
+  flex: none;
+  opacity: 0.8;
+}
+
+.peer-name {
+  flex: none;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+  word-break: break-word;
+}
+
+/* A link only when the sender said which conversation it is, so the two states
+   have to be told apart at a glance rather than by hovering. */
+/* An accent link that is a button: the peer's name, the tour link on the
+   opening screen, and "Show earlier messages" at the head of a long
+   transcript. One rule, so they cannot drift apart. */
+button.peer-name,
+.empty-tour,
+.show-earlier button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+button.peer-name {
+  font-weight: 600;
+}
+
+button.peer-name:hover,
+button.peer-name:focus-visible,
+.empty-tour:hover,
+.empty-tour:focus-visible {
+  text-decoration: underline;
+}
+
+/* A send the CLI refused. Never drawn on the happy path - see the component. */
+.peer-failed {
+  flex: none;
+  color: var(--vscode-errorForeground);
+}
+
+.peer-body {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.55;
+}
+
+/* The CLI reporting its own action - quieter than either side of the
+   conversation, because neither party said it. */
+.turn-text {
+  /* The anchor for its Copy chip. */
+  position: relative;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.55;
+}
+
+/* ------------------------------------------------------------ folded details */
+
+/* One flex row: the caret is a real item, not a ::before that pushes a flex
+   child onto its own line. No left rail here - depth is drawn once, by the
+   thing that owns it, instead of once per nested element. */
+details.fold > summary,
+summary.agent-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+details.fold > summary::-webkit-details-marker,
+summary.agent-summary::-webkit-details-marker {
+  display: none;
+}
+
+details.fold > summary {
+  color: var(--vscode-descriptionForeground);
+}
+
+.caret {
+  flex: none;
+  width: 0;
+  height: 0;
+  align-self: center;
+  border-left: 4px solid currentColor;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  opacity: 0.7;
+  transition: transform 0.12s ease;
+}
+
+details[open] > summary > .caret {
+  transform: rotate(90deg);
+}
+
+.fold-title {
+  flex: none;
+}
+
+.fold-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  opacity: 0.85;
+}
+
+.fold-body {
+  margin-top: 6px;
+  margin-left: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.95em;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------- tooling */
+
+/* The row is a column so a web call can hang its sources under itself. With
+   one child that costs nothing, and the line below keeps the flex row every
+   tool row has always been. */
+.tool {
+  color: var(--vscode-descriptionForeground);
+  min-width: 0;
+}
+
+/* "2 tool calls" in the line the calls themselves are drawn in. A second call
+   turns the lone row into it, and in the body font it stood 3px taller, so at
+   the bottom of a long conversation the text stepped up every time a run began
+   (`scripts/probe-bash-jump.mjs`, 2026-11-11). One rule, so the two cannot
+   drift apart again. */
+.tool,
+.fold.tool-group > summary {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.tool-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* A turn's work in one window - `WorkWindow`, the "compact work" switch. A
+   line summing the work up, and under it while the turn works its newest
+   rows, no taller than five: the oldest fade out of the top, so the work
+   takes the same room however long it runs. */
+.work {
+  /* Set inline from `WORK_ROWS`, which also decides when the fade shows. */
+  --work-rows: 5;
+  --work-gap: 6px;
+  /* One row of the transcript's tool lines, which the window is counted in. */
+  --work-row: 1.45em;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.work-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-head:hover,
+.work-head:focus-visible {
+  color: var(--vscode-foreground);
+}
+
+.work.is-open > .work-head > .caret {
+  transform: rotate(90deg);
+}
+
+.work-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-body {
+  overflow: hidden;
+}
+
+/* Under the head's caret, like the rows of an opened run. */
+.work-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--work-gap);
+  /* The pixel at the bottom is for a button on the last row, which hangs one
+     into the padding (`.agent-stop`) and lost its lower edge to the clip. */
+  padding: var(--work-gap) 0 1px 14px;
+}
+
+/* The window: anchored to its newest row, so what overflows leaves by the
+   top. Not scrollable - opening the line is how to see all of it. */
+.work:not(.is-open) > .work-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(var(--work-rows) * (var(--work-row) + var(--work-gap)) + 1px);
+}
+
+.work.is-clipped:not(.is-open) > .work-body {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(2 * var(--work-row)));
+  mask-image: linear-gradient(to bottom, transparent, #000 calc(2 * var(--work-row)));
+}
+
+/* A line of a work window that is not a step: narration between calls, one
+   line while the window is live, a background task's "completed", and code
+   Claude ran that failed (in the warning colour, below). */
+.work-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Code Claude ran that failed: the work goes on, but this line is the one
+   that says what went wrong, in the colour it had standing on its own. */
+.work-note.is-warn {
+  color: var(--stat-warn);
+}
+
+.tool-name {
+  color: var(--vscode-foreground);
+  flex: none;
+}
+
+.tool-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What the call cost, pushed to the end of its own line. `flex: none` and the
+   auto margin together: the summary is what gives way when the panel narrows,
+   never the four characters saying how much was found. */
+.tool-meta {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  opacity: 0.85;
+}
+
+/* A row with no input has nothing to open, but keeps the caret's width so its
+   dot stays in the column of the rows around it. */
+.caret.is-blank {
+  visibility: hidden;
+}
+
+/* The input in full, as a code block with its own Copy. At the row's own size
+   rather than the fold body's and `.md code`'s, which together would shrink a
+   command to well under the line it opened from. */
+.fold-body.tool-detail,
+.tool-detail.md code {
+  font-size: 1em;
+}
+
+.fold-body.tool-detail {
+  color: var(--vscode-foreground);
+}
+
+.tool-detail.md .code-block {
+  margin: 0;
+}
+
+/* A background command's output, under the command it came from. A log is
+   read from the bottom, so it is held to a height and scrolls there rather
+   than pushing the transcript down a line every two seconds. It already wraps
+   as every `.md pre` does. */
+.tool-detail.md .code-block.shell-output {
+  margin-top: 6px;
+}
+
+.md .shell-output pre {
+  max-height: 16em;
+  overflow-y: auto;
+}
+
+.shell-output-empty {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
+}
+
+/* The subagent's Stop, on a background command's row: at the end of the line,
+   and in the panel's own face rather than the row's monospace. The row has no
+   meta to share the free space with - only a web call has one, and a web call
+   is never a background command. */
+.tool-line > .agent-stop {
+  margin-left: auto;
+  font-family: var(--vscode-font-family);
+}
+
+/* A run with two commands still running has two: the first takes the free
+   space, and the next sits beside it rather than splitting it. */
+.tool-line > .agent-stop + .agent-stop {
+  margin-left: 0;
+}
+
+/* Where a search's sources sit: under the query, indented past the status dot
+   so the domains line up with the text they came from rather than with the
+   margin. */
+.web-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  /* caret 4 + gap 8 + dot 8 + gap 8, less a pixel for the chip's border */
+  margin: 4px 0 2px 27px;
+}
+
+.web-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 1px 7px 1px 3px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-pill);
+  /* Not the panel background: the chip has to read as a thing sitting on the
+     transcript, and in Light Modern a borderless one does not. */
+  background: var(--surface);
+  color: var(--vscode-foreground);
+  font-size: 0.9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The stand-in for a site's icon - a letter, not a favicon. The webview's CSP
+   allows no remote images, and fetching them would mean telling each site what
+   was searched for. This box is the size a real icon would occupy if that ever
+   changes.
+
+   The ink is the LETTER and the fill is a wash of it, which is the only way
+   round that works in both themes. The chart colours are foregrounds tuned per
+   theme - dark's green is #89d185, light's is #388a34 - so a white letter on
+   the ink measures 4.3:1 in Light Modern and 1.8:1 in Dark, which is a
+   monogram nobody can read. As an ink on the chip's own surface each one is
+   legible by construction, because that is the job the token was made for. */
+.web-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* The clickable chip. Same shape as the plain one - it is already a pill with
+   a border, and making it look more like a button would put a second control
+   style on a row that is mostly reading. */
+.web-source-open {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.web-source-open:hover {
+  color: var(--vscode-foreground);
+  background: var(--overlay-hover);
+}
+
+.web-source-open:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.web-more {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+  /* It carries the rest of the domains in its title, so it has to look like
+     something worth hovering. */
+  cursor: default;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vscode-descriptionForeground);
+}
+
+/* A running row SPINS, like every other "in progress" in the panel, and a
+   pulse is left meaning what `.turn-queued` says it means: waiting, not
+   working. Green, the colour nearly every one of these ends in, so finishing
+   reads as the ring filling in rather than as a change of colour - it was blue
+   until 2026-09-23, and a turn's worth of blue rings turning green was noise.
+   Not the accent: orange is the main session's own mark, and these are rows
+   inside it. The same 8px as every other state - borders are inside the box
+   here - so a row that finishes swaps a ring for a dot without its text
+   moving. */
+.dot.running {
+  background: none;
+  border: 1.5px solid var(--vscode-charts-green, #89d185);
+  border-top-color: transparent;
+  /* At once, with the row. It waited 250ms for a while (8660c26) so a call
+     that ended sooner would not flash an arc, and that wait read as the ring
+     lagging behind every row that appeared - reported the same day. A quick
+     call's row is still fading in when it ends, which hides the arc. */
+  animation: spin 0.7s linear infinite;
+}
+
+.dot.done {
+  background: var(--vscode-charts-green, #89d185);
+}
+
+.dot.error {
+  background: var(--vscode-errorForeground, #f14c4c);
+}
+
+/* Neither success nor failure - the user ended it. Same neutral tone the bare
+   .dot rule already uses, so a stopped subagent reads as "no strong signal"
+   rather than borrowing done's green or error's red. */
+.dot.stopped {
+  background: var(--vscode-descriptionForeground, #9d9d9d);
+}
+
+/* Waiting on the reader rather than broken: an MCP server that needs a
+   sign-in. The amber `--stat-warn` already means "something to do". */
+.dot.attention {
+  background: var(--stat-warn);
+}
+
+/* ------------------------------------------------------------- /mcp card */
+
+/* Every MCP server the session knows, one row each - asked for by typing
+   `/mcp`. A bordered card like a message from another session rather than a
+   fold: it is something the reader asked to see, and it is read whole. */
+.mcp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--vscode-input-border, transparent);
+}
+
+.mcp-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.mcp-title {
+  font-weight: 600;
+}
+
+.mcp-counts,
+.mcp-empty {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
+
+.mcp-error {
+  color: var(--stat-danger);
+  font-size: 0.85em;
+}
+
+.mcp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One line per server. Everything but the name and the detail is `flex:
+   none`, so a narrow panel cuts the detail first and then the name, and the
+   buttons stay whole. Centred rather than the fold's baseline, because the
+   dot has no text to sit on a baseline with. */
+.mcp-line,
+details.fold > summary.mcp-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.mcp-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+}
+
+.mcp-source {
+  flex: none;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
+
+.mcp-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
+
+.mcp-detail.is-failed {
+  color: var(--stat-danger);
+}
+
+.mcp-actions {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+
+/* A server's tools, under its row when the row is opened. Code names in the
+   editor's font, wrapped as a run rather than one per line - Playwright alone
+   has 38 of them. */
+.mcp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 2px 0 6px 20px;
+  padding: 0;
+  list-style: none;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.85em;
+}
+
+/* ---------------------------------------------------------- file changes */
+
+/* A changed file reads as a fact about the work, not as a passing tool call,
+   so the row keeps the foreground colour the rest of the fold gives up. */
+.fold.edit > summary {
+  color: var(--vscode-foreground);
+}
+
+/* The same row while the model is still writing the file: the summary's line
+   without the fold, since there is nothing to open until the call is whole.
+   The newest lines sit under it in the diff's own box. */
+.draft-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--vscode-foreground);
+}
+
+.edit.is-drafting > .fold-body.diff {
+  overflow: hidden;
+}
+
+.edit-path {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* A path that does not fit loses its HEAD, never its file name: the file is
+   what the row is there to name. `ShortPath` has already left at most three
+   folders and wraps them in <bdi dir="ltr">, which keeps the path reading
+   left to right; rtl here only moves the ellipsis to the start. The whole
+   path is on hover. A changed file and a Read are drawn the same way. */
+.edit-path.is-path,
+.tool-summary.is-path {
+  direction: rtl;
+  text-align: left;
+}
+
+/* Where in the file the edit landed. The CLI does not report it - measured
+   2026-08-25, an Edit answers one sentence with no line numbers - so the host
+   finds the written text in the file and this is the answer. Quiet, because
+   it is orientation rather than the point of the row. */
+.edit-lines {
+  flex: none;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.edit-counts {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.edit-add {
+  color: var(--vscode-charts-green, #89d185);
+}
+
+.edit-del {
+  color: var(--vscode-charts-red, #f14c4c);
+}
+
+/* Both buttons in one group, right after the counts. With an auto margin on
+   each the row's free space split between them, so Discard floated somewhere
+   in the middle and Open sat at the far edge - two controls for the same row,
+   as far apart as the panel is wide. */
+.edit-actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+/* Present but quiet until the row is under the pointer: the counts answer the
+   usual question, and a button competing with them on every row is noise. */
+.edit-open {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-family: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.fold.edit > summary:hover .edit-open,
+.edit-open:focus-visible {
+  opacity: 1;
+}
+
+.edit-open:hover {
+  color: var(--vscode-foreground);
+  background: var(--overlay-hover);
+}
+
+/* Undone, and saying so. The strike is on the path and the counts rather than
+   the whole row: the caret and the dot are still controls, and a line through
+   a control reads as disabled rather than as reverted. */
+.fold.edit.is-discarded > summary {
+  color: var(--vscode-descriptionForeground);
+}
+
+.fold.edit.is-discarded > summary .edit-path,
+.fold.edit.is-discarded > summary .edit-counts {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+/* The boxed fold body: a panel inside the fold rather than indented text
+   under it. Two bodies want it - the diff and the summary a compaction leaves
+   - and they differ only in padding and in what is inside, so the box itself
+   is said once. */
+.fold-body.diff,
+.fold-body.compaction-summary {
+  margin-left: 0;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.fold-body.diff {
+  padding: 4px 0;
+  font-family: var(--mono);
+  font-size: 0.92em;
+  line-height: 1.45;
+  /* The diff scrolls itself rather than widening the transcript: a long line
+     must never make the whole conversation scroll sideways. */
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.diff-line {
+  display: flex;
+  gap: 6px;
+  padding: 0 8px;
+  min-width: max-content;
+}
+
+.diff-line.add {
+  background: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.15));
+}
+
+.diff-line.del {
+  background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15));
+}
+
+.diff-sign {
+  flex: none;
+  width: 0.7em;
+  opacity: 0.75;
+}
+
+.diff-line.add .diff-sign {
+  color: var(--vscode-charts-green, #89d185);
+}
+
+.diff-line.del .diff-sign {
+  color: var(--vscode-charts-red, #f14c4c);
+}
+
+.diff-line.ctx {
+  opacity: 0.75;
+}
+
+/* What was left out, said rather than silently dropped - otherwise the row
+   understates the size of the change. */
+.diff-gap {
+  padding: 2px 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+  opacity: 0.7;
+  border-top: 1px dashed var(--vscode-panel-border);
+}
+
+.diff-note {
+  padding: 2px 8px 4px;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-font-family);
+  white-space: normal;
+}
+
+/* --------------------------------------------------------------- subagents */
+
+/* A subagent is a unit of work with its own lifecycle, so it gets a surface of
+   its own rather than the thin rail a passing thought gets. The code-block
+   token it used before is barely a shade away from the page. */
+.agent,
+.live-agents {
+  background: var(--surface);
+}
+
+/* The edge is the theme's widget shadow, a translucent black laid over the
+   box's own surface, so it darkens whichever surface it is on - in Dark Modern
+   it lands on the page's own colour. The page colour itself would vanish in
+   light, where page and surface are the same white.
+
+   6px of padding, the pinned strips' own (see `.live`), so a row in the
+   running subagents strip is exactly as tall as the activity strip under it -
+   31px both. It was 7px, and the 2px showed with the two stacked together. */
+.agent {
+  border-radius: var(--radius);
+  border: 1px solid var(--vscode-widget-shadow, var(--vscode-panel-border));
+  padding: 6px 10px;
+}
+
+.agent[open] {
+  padding-bottom: 10px;
+}
+
+/* Only a failure tints the outline. Running used to as well, in blue, and a
+   turn with a few subagents out became a stack of blue frames - nested ones
+   inside the pinned strip on top of the transcript's own. The spinning dot and
+   the meta line already say "running"; the frame stays the theme's grey, like
+   a finished one and like a peer message's bubble. */
+.agent:has(> summary > .dot.error) {
+  border-color: color-mix(
+    in srgb,
+    var(--vscode-errorForeground, #f14c4c) 70%,
+    var(--vscode-panel-border)
+  );
+}
+
+/* A box inside a box - a row of the pinned strip, a subagent's own subagent -
+   sits on its container's surface, so the edge alone has to separate them,
+   and no edge does that in every theme. In One Dark the input background is
+   darker than the page, and the shadow above over it is all but black on
+   black. A film of the foreground lifts the row in a dark theme and shades it
+   in a light one, whichever way the theme runs - and being a film over the
+   parent rather than a colour, it steps once more at every level down. */
+:is(.agent, .live-agents) .agent {
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}
+
+/* Indent reads depth, but only for a few levels - past that a narrow tab has
+   no width left to give and the meta line says the depth instead. */
+.agent-nested {
+  margin-left: 12px;
+}
+
+.agent-label {
+  /* Without this it will not shrink below its own text in a flex row, whatever
+     the ellipsis says, and a long label pushes the status line out instead. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+}
+
+/* A forked skill's label IS a command the person typed - `/code-review` - so it
+   is set in the same monospace the composer and the tool rows use for one.
+   Nothing else changes: the box, the dot and the meta line are the same, since
+   what differs is who started the work, not what kind of work it is. */
+.agent-label-skill {
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+/* Type and status are context for the label, not competitors to it. */
+.agent-meta {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+/* Beside two buttons there is no room for all of it in a narrow panel: the
+   label was squeezed out and Stop hung over the edge (seen at 340px). The
+   figures give way first, since the label is what says which subagent it is. */
+.agent-meta:has(+ .agent-stop + .agent-stop) {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The button is 19px against the row's 17, so on the summary's baseline it
+   made a row with a Stop 2px taller than one without. Centred and pulled in by
+   a pixel each side it hangs into the padding instead, and keeps its size. */
+.agent-stop {
+  flex: none;
+  align-self: center;
+  margin-block: -1px;
+  margin-left: 8px;
+}
+
+/* A quiet outlined button that changes something: Stop and Move to background
+   on a running row, and the buttons on a `/mcp` card row. One rule, so the two cannot drift apart. */
+.agent-stop,
+.mcp-action {
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-family: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.agent-stop:hover,
+.mcp-action:hover {
+  color: var(--vscode-foreground);
+}
+
+/* A call's own line is 14px, three less than the summaries above. */
+.tool-line > .agent-stop {
+  margin-block: -2px;
+}
+
+/* Move to background, there only while its row is pointed at or reached by the
+   keyboard. It takes no room until then, the way VS Code's own lists do it: a
+   blank the width of the button would cut every running command's text short
+   for no visible reason. Clipped rather than `display: none`, which cannot
+   take the focus: Tab from the row found nothing to land on (measured in the
+   preview, 2026-12-28). A click that opens the row does not hold it there, as
+   `focus-visible` is the keyboard's. A screen with nothing to hover with
+   keeps it in view. */
+@media (hover: hover) {
+  :is(summary, .tool-line):not(:hover, :focus-visible) > .agent-stop.is-on-hover:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* Out of the row, so the Stop after it is the first one and takes the free
+     space (`.tool-line > .agent-stop`). */
+  .tool-line:not(:hover, :focus-visible) > .is-on-hover:not(:focus-visible) + .agent-stop {
+    margin-left: auto;
+  }
+
+  /* It scrolls and clips with its row. Placed against anything further out, it
+     made the whole panel scroll under a long conversation. */
+  :is(summary, .tool-line):has(> .is-on-hover) {
+    position: relative;
+  }
+}
+
+/* Scoped to agent summaries alone, not the shared `details.fold > summary`
+   rule those two selectors share above - a live progress line should not
+   change wrap behaviour for every other fold in the panel. */
+/* One row, always: everything on it either shrinks with an ellipsis or is
+   `flex: none`, so there is nothing left that needs a second line - and a card
+   whose height depends on what an agent is doing is the thing this replaced. */
+summary.agent-summary {
+  flex-wrap: nowrap;
+}
+
+/* A live present-tense line while a subagent runs (task_progress.summary,
+   needs agentProgressSummaries: true).
+
+   In the gap between the label and the figures, not on a row of its own -
+   which is what `flex-basis: 100%` used to do, and it made the card taller for
+   as long as the agent ran and shorter again when it stopped. Reported
+   2026-09-02 as a card that grows and shrinks while you are reading it.
+   `flex: 1 1 0` takes whatever the row has left and the ellipsis does the
+   rest, so the height cannot change at all; the full text is on the tooltip
+   for when the leftover is not enough. */
+.agent-progress {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agent-empty {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
+}
+
+/* WorkflowBlock's phase/agent list - deliberately mirrors .agent-label /
+   .agent-meta above, so a workflow's internals read as the same visual
+   language as a subagent row rather than a bolted-on second UI. */
+.workflow-agents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.workflow-phase-title {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+  margin-bottom: 4px;
+}
+
+/* An entire nested workflow() call (one level only), not one of this run's
+   own phase() calls - set apart the same way a nested AgentBlock is
+   (.agent-nested's indent), rather than the raw "▸ " text prefix the SDK
+   sends for its own plain-text /workflows list. */
+.workflow-phase-child {
+  margin-left: 12px;
+  padding-left: 8px;
+  border-left: 2px solid var(--vscode-panel-border);
+}
+
+.workflow-phase-badge {
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-xs);
+  color: var(--vscode-descriptionForeground);
+  font-weight: 400;
+  font-size: 0.9em;
+}
+
+/* A table, not eight lines of free text.
+
+   FIXED tracks rather than `auto`, and that is the whole point: `auto` sizes
+   each row to its own content, so eight rows land in eight different places
+   and the column never exists. The three figures are short and bounded - a
+   model name, `82k tokens`, `2m 32s` - so a fixed width per column costs
+   nothing and buys the alignment. The label takes what is left, `minmax(0,1fr)`
+   so it can actually shrink and ellipse rather than forcing the row wider. */
+.workflow-agent-row {
+  display: grid;
+  grid-template-columns: 4px 10px minmax(0, 1fr) auto 76px 60px;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The row is a summary now: it opens on the agent's own work, the way a
+   subagent's box does, with the same caret in a column of its own. */
+.workflow-agent > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.workflow-agent > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* An `.agent-body` (layout, and the fade every fold body opens with), set in
+   under the label - past the caret and the mark, 4 + 10 + two 8px gaps - so the
+   work reads as belonging to the row above it. */
+.workflow-agent-body {
+  margin: 6px 0 10px 30px;
+}
+
+/* Done is dimmer, not more transparent. An `opacity` here multiplies into
+   every colour under it, so whatever contrast the tokens promised is gone -
+   and it would dim the figures too, which are the reason to look at a finished
+   row at all. So only the label recedes, and only by changing its ink. */
+.workflow-agent-row.is-done > .workflow-agent-label {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A failure is never dimmed: it is the one row worth reading. */
+.workflow-agent-row.is-failed > .workflow-agent-label {
+  color: var(--vscode-errorForeground);
+}
+
+/* The tick and the cross that replace the dot once a row has settled. Sized to
+   the dot's own column so the label starts in the same place either way. */
+.workflow-agent-mark {
+  width: 10px;
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--vscode-descriptionForeground);
+}
+
+.workflow-agent-mark.is-failed {
+  color: var(--vscode-errorForeground);
+}
+
+.workflow-agent-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+}
+
+/* The three figures. Right-aligned so the digits line up rather than the
+   words - a column of `2m 32s` over `14s` is only a column if it is read from
+   the right. The model is left-aligned with them because it is a name. */
+.workflow-agent-cell {
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workflow-agent-tokens,
+.workflow-agent-time {
+  text-align: right;
+}
+
+/* `.workflow-agent-meta` was here: the single right-hand cell the facts used
+   to share, clipped at 60% of the row. Deleted rather than left, because the
+   row is columns now and nothing renders it - `workflowAgentLine.meta` still
+   builds that one-line string, but only for a caller that wants one. */
+
+/* Only subagents still working are pinned here; finished ones keep their place
+   in the transcript. Height follows content, so there is no second scrollbar
+   competing with the transcript's. */
+.live-agents {
+  flex: none;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: var(--radius);
+}
+
+.live-agents > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  color: var(--vscode-descriptionForeground);
+}
+
+.live-agents > summary::-webkit-details-marker {
+  display: none;
+}
+
+.live-agents-label {
+  color: var(--vscode-foreground);
+}
+
+.live-agents-count {
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.live-agents-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* A finished plan, in the conversation rather than pinned. It borrows the
+   thinking fold's shape - both are "here is what happened, open it if you
+   want" - and only the list inside is its own. */
+.plan-done-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plan-done-list li {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The step's own line: the title takes the room, the figures sit at the end of
+   it. A row rather than two lines, so a plan of eight steps stays eight rows
+   and the figures line up down the right where they can be compared. */
+.plan-done-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.plan-done-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Quieter than the step it belongs to, and never wrapping: a figure that
+   breaks onto its own line stops reading as an annotation of the row. */
+.plan-done-figures {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+/* Set apart because it is a different measure, not a smaller one - see
+   StepFigures in ContentItems.tsx. */
+.plan-done-figures .is-agents {
+  opacity: 0.8;
+  font-style: italic;
+}
+
+.plan-done-files {
+  margin: 2px 0 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+.plan-done-files li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The sum, separated by the same hairline the panel uses everywhere else.
+   `.plan-done-list`'s left padding is for its numbers, so this matches it and
+   the two titles start on the same column. */
+.plan-done-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 0 0 20px;
+  border-top: 1px solid var(--vscode-panel-border);
+  color: var(--vscode-descriptionForeground);
+}
+
+/* An answered question, beside the finished plan and for the same reason: both
+   are "here is what happened, open it if you want". A <dl> rather than a list,
+   because it is pairs - the question and what it was told - and the pairing is
+   the whole content.
+
+   The question is the quiet half and the answer the loud one, which inverts
+   the usual weighting of a definition list. Deliberate: the row is opened to
+   find out what was DECIDED, and the question is the context for that. */
+.questions-done-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.questions-done-list dt {
+  color: var(--vscode-descriptionForeground);
+}
+
+.questions-done-list dd {
+  margin: 0 0 6px;
+  color: var(--vscode-foreground);
+}
+
+.questions-done-list dd:last-child {
+  margin-bottom: 0;
+}
+
+/* Said rather than left blank: an empty value reads as a rendering fault, and
+   skipping is a real answer that the model was told about. */
+.questions-done-list dd.is-unanswered {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
+}
+
+/* The @ file list. It borrows the picker menu's shape rather than inventing a
+   second kind of popup, and sits in the composer's flow above the input - the
+   panel is at the bottom of the editor, so anything anchored below the caret
+   would open off the screen. */
+.mentions {
+  /* Floating above the composer rather than inside it. In the flow it pushed
+     the input down and grew the whole box, so a long list turned the composer
+     into a panel - and capped the list at whatever height that could afford. */
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  /* Room for around twenty, which is what a list of skills and agents needs
+     before scrolling starts to hide the point of having them grouped. */
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+  border-radius: var(--radius-md);
+  background: var(--vscode-menu-background, var(--vscode-dropdown-background));
+  box-shadow: var(--shadow-popup);
+}
+
+.mention {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 10px;
+  border: none;
+  background: none;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Where one pile ends. The per-row label says which pile a row is in; only a
+   rule says where the boundary falls. */
+.mention-first {
+  border-top: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+}
+
+.mention.active {
+  background: var(--menu-highlight);
+}
+
+.mention-name {
+  flex: none;
+}
+
+/* The path is context, not the label - it dims and it is what gets cut when
+   the panel is narrow, because the file name is the part being chosen. */
+/* Which pile a command came from. It sits at the far right, dim, because it
+   is a label on the answer rather than part of it - the name and what the
+   thing does are what is being read. */
+.mention-group {
+  flex: none;
+  margin-left: auto;
+  /* auto keeps it right even when the description that usually fills the row
+     is absent, which is now only a session that has not connected yet: the
+     names come from the catalogue before the first turn and the descriptions
+     come with the initialize response. */
+  padding-left: 8px;
+  font-size: 0.78em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.55;
+}
+
+.mention-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+/* ---------------------------------------------------------------- permissions */
+
+/* A column of cards that block the turn, 8px apart, and nothing about WHERE.
+   Two of the three are pinned above the composer and say so with `.pinned`;
+   the questions card is drawn at the end of the transcript and takes the
+   column, the gap and the padding the scroller already gives every message.
+
+   It was one class doing both for a day, with the in-transcript case undoing
+   four declarations it had just inherited - and `max-width: none` there was
+   only correct because `.stream` pads itself to the same `--measure`, which is
+   a dependency no rule stated. Negations are how a shared rule rots: the next
+   property added to the pinned list is one nobody thinks to un-add. */
+.asks {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Above the composer, because the transcript may be scrolled anywhere and a
+   permission prompt is the one thing that has to be seen for the work to
+   continue. It is three lines; that argument does not survive a card the
+   height of its own options, which is why the questions card left. */
+.asks.pinned {
+  margin-top: 8px;
+  /* The shared rule above centres it; without this the flex parent stretches
+     it back to full width and the max-width buys nothing. */
+  align-self: center;
+}
+
+/* A card that blocks the turn, and the error banner beside it, arrive the same
+   way an arriving message does.
+
+   They mount and unmount rather than collapsing like the three pins above them
+   - a permission prompt has nothing to say when there is nothing to permit -
+   so `is-visible` is not the mechanism here and `enter` is: the same keyframe
+   the transcript uses, for the same reason it was added there. Without it four
+   surfaces in this stack appeared in one frame and shoved the composer down
+   under the cursor, which is the exact complaint that produced the pins'
+   animation in the first place. */
+.ask,
+.banner {
+  animation: enter var(--motion) var(--ease);
+}
+
+.ask {
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ask-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.ask-tool {
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+/* Which subagent is asking. Without it, a fan-out raises prompts from nowhere.
+   The MCP server behind a configured tool wears the same chip. */
+.ask-agent,
+.ask-server {
+  padding: 0 6px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-pill);
+}
+
+.ask-title {
+  line-height: 1.4;
+}
+
+/* The command, path or URL being asked about. Monospace because that is what
+   it is, and wrapped because a long command must be readable to be judged -
+   truncating the middle of a command is how the wrong thing gets allowed. */
+.ask-detail {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-family: var(--mono);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* Not all of it is in view. In the ink of a warning: what is below the fold is
+   part of what is being approved. */
+.ask-more {
+  margin-top: 4px;
+  font-size: 0.9em;
+  color: var(--stat-warn);
+}
+
+.ask-why {
+  margin-top: 6px;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ask-actions button {
+  padding: 4px 12px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ask-actions button:hover {
+  border-color: var(--accent);
+}
+
+/* Allow once is the affirmative default and carries the fill; the other two
+   are outlined. Deny is not painted red - refusing is an ordinary answer here,
+   not a warning, and a red button in a prompt shown many times a day reads as
+   an alarm that never means anything. */
+/* Scoped through the parent on purpose: `.ask-actions button` is the more
+   specific selector, so a bare `.ask-allow` loses its fill to that rule's
+   `background: none` and the affirmative button comes out outlined. */
+.ask-actions .ask-allow {
+  background: var(--accent-fill);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.ask-actions .ask-allow:hover {
+  background: var(--accent-fill-hover);
+}
+
+.ask-actions button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Plan mode, said beside the pickers. Tinted with the panel's own colour,
+   which is what already marks the plan proposal card - so the pill and the
+   card it leads to are visibly the same thing. It is a button rather than a
+   label because it ends the mode: reporting a state and offering the way out
+   of it in one control is fewer places to look, not more. */
+/* What the session has spent, beside the controls that decide it - the model
+   and the effort are where those numbers come from. Quiet: they are facts to
+   glance at, not warnings. Cost and tokens share the shape because they are
+   the same kind of fact, and each has its own switch. */
+.composer-stat {
+  align-self: center;
+  padding: 0 4px;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--mono);
+  font-size: 0.85em;
+  white-space: nowrap;
+  /* Every one of these appears mid-session rather than on load - the cost
+     after the first result, the window pill once there is a window, the plan's
+     limits when the host has been told them - and each arrival shoves the row
+     along. Fading it in says a figure was ADDED; without it the row simply
+     reads differently than it did a moment ago, which is what makes a glance
+     at the bar feel unreliable.
+
+     Mount-only, and nothing here re-mounts: the tone classes change on the
+     same element, so a pill going amber does not replay this. */
+  animation: stat-in 200ms ease-out;
+}
+
+@keyframes stat-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+/* How full the context window is, once that is worth saying out loud: amber
+   from 80%, red from 90%. Only this pill ramps - the plan's rate-limit pill
+   beside it deliberately stays the quiet foreground, because a window filling
+   up and emptying again on its own schedule is not a fault to warn about. */
+/* A figure with a glyph in front of it. Two of the four stats are a
+   percentage and sat side by side reading `72%  83%`, which said nothing about
+   which was which - so each carries the one mark that tells them apart: a
+   vessel for the space the conversation has left, a clock for the time until
+   the plan's windows refill. The clock's own figure is two of them now, `H 84%
+   - W 46%`, and the letters do the same job one level down.
+
+   `baseline` rather than `center`: these sit in a row of text figures, and an
+   icon centred on the line box rides visibly high against digits that have no
+   descenders. The nudge is what puts its optical middle on the x-height. */
+.composer-stat.with-glyph {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.composer-stat.with-glyph > svg {
+  position: relative;
+  top: 1px;
+  flex: none;
+  /* Quieter than the number it labels: it says which figure this is, and the
+     figure is what gets read. Inherits the ramp, so a context pill that has
+     gone amber takes its vessel with it. */
+  opacity: 0.75;
+}
+
+.composer-stat.is-warn {
+  color: var(--stat-warn);
+}
+
+.composer-stat.is-danger {
+  color: var(--stat-danger);
+}
+
+/* ------------------------------------------------------------- plan proposal */
+
+/* The one card that carries the accent border and means it: everything else
+   above the composer asks about a single call, this asks about the whole of
+   the work about to happen. */
+.ask.plan-proposal {
+  border-color: var(--accent);
+}
+
+/* Tall on purpose. The plan is the thing being judged, so it gets room to be
+   read - but not the whole panel, or the answer scrolls off the bottom. */
+.plan-proposal-body {
+  margin-top: 4px;
+  max-height: 340px;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+
+.plan-proposal-body .md > *:first-child {
+  margin-top: 0;
+}
+
+.plan-proposal-body .md > *:last-child {
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------------------ questions */
+
+/* A question is not a permission, so it does not carry the accent border a
+   stopped tool call does - nothing here is being authorised. It still sits in
+   the same place, because the turn is blocked either way. An MCP server's
+   question (`.elicit`) is the same kind of card. */
+.ask:is(.question, .elicit) {
+  border-color: var(--vscode-panel-border);
+}
+
+/* The card takes the focus itself when it opens, so the keyboard can answer it
+   without a mouse - and it must not draw a ring for that. It is the only thing
+   on screen and the whole card being outlined says nothing; worse, the ring
+   used to sit on the first OPTION, where `--accent` is also what a chosen
+   option is painted with, so it read as an answer already picked. */
+.ask:is(.question, .elicit):focus {
+  outline: none;
+}
+
+/* The way through, in the card's own header line rather than under the
+   options: it is about the card, not about the question being answered, and
+   below the options it would sit between the answer and the buttons that act
+   on it. Pushed right, so the left of the line stays "who is asking". */
+.question-pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.question-count {
+  padding-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.question-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.question-step:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--vscode-foreground);
+}
+
+/* Kept in place rather than hidden at either end: an arrow that disappears
+   moves the counter under the cursor, and the row would change width between
+   the first question and the second. */
+.question-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.question-step:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* The question's own topic, in the card's head line beside who is asking.
+   Above the question it was a second, shorter title for the same thing. */
+.question-topic {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.9em;
+}
+
+.question-text {
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.question-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+/* One row per option, full width: the labels are sentences of different
+   lengths, and wrapping them into a pill row makes a list nobody can scan.
+   The answer is the top line and its explanation the one below it, both in the
+   column right of the number. Side by side, the description took whatever the
+   longest label left over - a narrow ragged block against a panel that is
+   already narrow, and the answers themselves had no straight edge to scan. */
+.question-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1px 8px;
+  align-items: start;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.question-option:hover {
+  border-color: var(--vscode-panel-border);
+}
+
+.question-option.chosen {
+  border-color: var(--accent);
+}
+
+.question-option:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Numbered because that is how an option gets referred to out loud. */
+.question-number {
+  grid-column: 1;
+  grid-row: 1;
+  width: 1.3em;
+  height: 1.3em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--overlay-hover);
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.8em;
+  align-self: center;
+}
+
+.question-option.chosen .question-number {
+  background: var(--accent-fill);
+  /* The edge a light fill needs on a light theme - see `--accent-fill`. */
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--on-accent);
+}
+
+.question-label {
+  grid-column: 2;
+  line-height: 1.4;
+}
+
+/* Second row of the same column, so it starts under its own label rather than
+   under the number. */
+.question-description {
+  grid-column: 2;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+  line-height: 1.4;
+  min-width: 0;
+}
+
+/* Dimmed until it's the one active - a fallback, not a real choice among the
+   others, unless it's what got picked. */
+.question-other:not(.chosen) .question-label {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Sits inside the same `.question-option` shell the buttons use, so only the
+   input itself needs resetting - the border, padding and focus ring all come
+   from there already. */
+.question-other-input {
+  grid-column: 2;
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+.question-other-input::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+/* Nothing picked yet, so there is nothing to continue with. Dimmed rather than
+   hidden: the button is where the answer ends up, and moving it in at the last
+   moment hides where this is going. */
+.ask-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* --------------------------------------------------------------- elicitation */
+
+/* An MCP server asking for something. Its border and focus are the question
+   card's, above. */
+
+/* The server's own name for itself, when it differs from the configured one.
+   Quiet, because it is the server's claim about itself. */
+.elicit-display-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The server's own words, kept as it wrote them - line breaks included. */
+.elicit-message {
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.elicit-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.elicit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.elicit-label {
+  font-size: 0.9em;
+}
+
+.elicit-required,
+.elicit-error {
+  color: var(--vscode-errorForeground);
+}
+
+.elicit-hint {
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.elicit-error {
+  font-size: 0.85em;
+}
+
+/* The border, ink and focus are the rename box's, below. */
+.elicit-input {
+  width: 100%;
+  padding: 4px 8px;
+  background: var(--surface-sunken);
+}
+
+.elicit-input::placeholder,
+.pick-search::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+/* Focused too: the shared focus rule sits further down and would repaint it. */
+.elicit-input.invalid,
+.elicit-input.invalid:focus {
+  border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
+}
+
+.elicit-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.elicit-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* The question card's option rows, with a radio or checkbox mark where the
+   number was: a server's options have no numbers to be picked by, and without
+   a mark a row of options is the same dark bar as a text field beside it -
+   seen, not guessed, in the first screenshot of this card. */
+.elicit-options {
+  margin-top: 0;
+}
+
+.elicit-options .question-option {
+  align-items: center;
+  padding: 5px 8px;
+}
+
+.elicit-options .question-option::before {
+  content: '';
+  grid-column: 1;
+  grid-row: 1;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--vscode-descriptionForeground);
+  border-radius: 50%;
+}
+
+.elicit-options .question-option[role='checkbox']::before {
+  border-radius: var(--radius-sm);
+}
+
+.elicit-options .question-option.chosen::before {
+  border-color: var(--accent);
+  background: var(--accent-fill);
+}
+
+/* ------------------------------------------------------------------- history */
+
+/* Past sessions, in the empty state - where the question is actually asked: a
+   tab opens blank, and "carry on from yesterday" is as likely as "start
+   something new". */
+/* 620 rather than 420, because the row's whole job is the title and 420 was
+   eliding almost every one of them. `width: 100%` still governs a narrow side
+   panel, so this only spends room the panel already has. */
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  max-width: 620px;
+  margin-top: 28px;
+  text-align: left;
+}
+
+.history-title {
+  padding: 0 8px 4px;
+  font-size: 0.82em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-md);
+}
+
+/* The archive, folded under the recent rows. Its heading is the list's own
+   title style with the fold's caret, set apart by the space a new group gets
+   rather than by a rule. The rows inside keep the list's 2px rhythm, which
+   `details` does not pass on by itself. */
+.history-archive {
+  margin-top: 12px;
+}
+
+.history-archive-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* An archived row has two actions to a recent row's three, and the actions
+   hold their room while hidden - so without this its age sat 48px right of
+   the column above it. Three 22px buttons, two 2px gaps and the 4px right
+   padding, with the two it has kept to the right: unarchive lands where
+   archive is on the rows above. */
+.history-archive-rows .history-actions {
+  justify-content: flex-end;
+  min-width: calc(3 * 22px + 2 * 2px + 4px);
+}
+
+.history-row:hover,
+.history-row:focus-within {
+  background: var(--overlay-hover);
+}
+
+.history-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The summary is the label and gets the room; the age is context and is what
+   gets cut when the panel is narrow. */
+.history-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-when {
+  flex: none;
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Hidden until the row is hovered or one of them has focus, so the list does
+   not read as two icons per row at rest - but never removed from the tab
+   order, so a keyboard user tabbing through still reaches them. */
+.history-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding-right: 4px;
+  opacity: 0;
+}
+
+.history-row:hover .history-actions,
+.history-row:focus-within .history-actions {
+  opacity: 1;
+}
+
+.history-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+
+.history-action:hover,
+.history-action:focus-visible {
+  background: var(--overlay-press);
+  color: var(--vscode-foreground);
+}
+
+/* The panel's one text box, shared with the MCP question card's fields and the
+   search in a long menu. */
+.history-rename-input,
+.elicit-input,
+.pick-search {
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: var(--radius-md);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+.history-rename-input {
+  flex: 1;
+  min-width: 0;
+  margin: 3px 6px;
+  padding: 3px 7px;
+  background: var(--surface);
+}
+
+.history-rename-input:focus,
+.elicit-input:focus,
+.pick-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ composer */
+
+.composer {
+  position: relative;
+  flex: none;
+  margin-top: 8px;
+  margin-bottom: 12px;
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 0.12s ease;
+}
+
+.composer:focus-within,
+.composer-dragging {
+  border-color: var(--accent);
+}
+
+/* --------------------------------------------------------- the place strip */
+
+/* Where the session is working, as its own block in the pinned column above
+   the composer: the folder, the branch, and a worktree pill when the folder is
+   a linked one.
+
+   Read-only, all of it, and that is the rule for what belongs here - a CONTROL
+   stays in the row under the input, where a reader looks for one. The cost
+   figures rode up here for a few hours and went back: it bought the controls
+   row 120px of width, measured, and it was still wrong, because a figure is
+   looked for where it has always been.
+
+   A BLOCK, not something drawn on the composer. Two earlier shapes were, and
+   both are gone - pills sitting on the top border with the line broken around
+   them, then a three-sided tab whose bottom edge WAS that line. What survived
+   is a row above the box, so it is written as one: the column, the left edge
+   and the rhythm all come from the rule every pinned block shares, and the
+   four compensations the absolute version needed - a hand-summed 35px margin,
+   a `left: -1px` to undo the composer's border, a `bottom` measured from the
+   padding box, and a `:has()` reaching sideways to zero the previous block's
+   margin - are all gone with it. */
+/* Two elements, and the second is not scaffolding. The outer one takes the
+   shared column rule above, which is `width: 100%` and a centred `max-width`;
+   the card inside it hugs its own content and sits at the column's left edge,
+   which a block that IS the column cannot do - `margin-inline: auto` would
+   centre it. */
+.composer-place {
+  display: flex;
+  user-select: none;
+}
+
+/* The one state where the gap above has to be stated. Every pinned block
+   carries its own 8px underneath, so the strip needs no top margin - except
+   that `.live` collapses to no height AND no margin when nothing is running,
+   and then the strip lands flush against the transcript. That 8px is what
+   `.composer`'s own `margin-top` used to guarantee, before the strip was
+   between the two. Measured both ways rather than reasoned: 8 above and 8
+   below with a live strip showing, 0 and 8 without this rule. */
+.live:not(.is-visible) + .composer-place,
+.live:not(.is-visible) + .radio-strip {
+  margin-top: 8px;
+}
+
+/* ------------------------------------------------------------- the radio */
+
+/* The radio (RadioStrip.tsx): a row above the place strip, painted like it -
+   the panel's surface, no outline - because it is one more block in the
+   column, not a control panel. The buttons are bare glyphs that light up on
+   hover, the way the composer's own icon buttons do. */
+.radio-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 2px 6px 2px 4px;
+  margin-bottom: 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--vscode-descriptionForeground);
+  user-select: none;
+}
+
+/* Shrinks to its text rather than filling the row, so the 1/2 after it sits
+   beside the name on the left; the hover group takes the rest of the row. */
+.radio-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+}
+
+.radio-failed {
+  color: var(--vscode-errorForeground);
+}
+
+.radio-empty {
+  color: var(--vscode-descriptionForeground);
+}
+
+.radio-note {
+  flex: none;
+  font-size: 11px;
+}
+
+/* Remove, the station list and off: kept in the row (no shift when they
+   appear) but shown only while the strip is pointed at, or a key has moved
+   focus into it - :focus-visible, not :focus-within, because a mouse press on
+   Play focuses that button too and pinned the group open after the pointer
+   left. */
+.radio-extra {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.radio-strip:hover .radio-extra,
+.radio-strip:has(:focus-visible) .radio-extra {
+  opacity: 1;
+}
+
+.radio-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.radio-button:hover,
+.radio-button:focus-visible {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.radio-add-first {
+  flex: none;
+  padding: 0 8px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.radio-add-first:hover,
+.radio-add-first:focus-visible {
+  border-color: var(--accent);
+}
+
+.place-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  /* The panel's own surface, the one the composer and the live strip are both
+     painted with, so the row reads as another block in the column rather than
+     as a hole in it. `--surface-sunken` was tried and is the code block's
+     near-black: too dark to belong to the theme. No outline either - it
+     competed with the composer's own, a few pixels below. */
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 2px 9px 3px;
+}
+
+/* No outline of its own: the strip is the shape, and a border per pill inside
+   it is three boxes drawn to say one thing. They are told apart by the gap and
+   by the icon each one carries. */
+.place-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground);
+  overflow: hidden;
+}
+
+.place-pill > svg {
+  flex: none;
+}
+
+/* Two states of one word, and the colour is the whole of the difference.
+
+   The ACCENT means "this session is in a worktree" - a fact somebody has to
+   keep noticing for as long as they work here, because the window around them
+   still shows the main checkout and nothing else will remind them.
+
+   So the OFFER cannot also be orange. It was, for an hour: a coloured control
+   in front of everyone who has no interest in worktrees, competing with the
+   one case where the colour has to mean something. Quiet as its neighbours
+   until the cursor is on it. */
+.place-worktree {
+  color: var(--accent);
+}
+
+/* A button brings the UA's own font, background and border, and all three have
+   to go before it can sit among labels. An outline was an earlier version and
+   drew a second rounded rectangle inside a card that already is one. */
+.place-action {
+  /* The family only. `font: inherit` was the first try and it took the SIZE
+     and the COLOUR from the card as well, which sit at 13px and a brighter
+     grey - so the offer came out bigger and lighter than the labels it was
+     supposed to be indistinguishable from. Everything else is left to
+     `.place-pill` above, which is the rule that decides what a pill looks
+     like. */
+  font-family: inherit;
+  font-weight: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Focus is treated as hover deliberately: with no outline and no colour of its
+   own at rest, this is the only thing that says where the keyboard is. */
+.place-action:hover,
+.place-action:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  outline: none;
+}
+
+/* The trio goes on the TEXT, not on the pill. `.place-pill` is a flex
+   container, and `text-overflow` applies to a block container - on the pill it
+   is inert, and a long branch name is cut off mid-glyph with nothing to say it
+   was. */
+.place-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A long branch name gives way to the worktree label rather than the other way
+   round: a name cut short is still a name, and this is the only warning that
+   the session is not in the folder the window shows. It was hidden under
+   480px whether or not there was room for it. */
+.place-worktree,
+.place-action {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- attachments */
+
+/* Its own block above the input rather than a strip inside it: several files
+   and several screenshots can be waiting at once, and they should read as a
+   list of what is going with the message, not as clutter around the caret. */
+.chips {
+  border-bottom: 1px solid var(--vscode-panel-border);
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.chips-body {
+  display: flex;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  /* Not the default stretch: a flex row makes every item as tall as the
+     tallest, so one pasted thumbnail inflated every file pill beside it into
+     a 56px oval. */
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 10px;
+  /* Enough for three rows; beyond that the list scrolls rather than pushing
+     the composer off the bottom of the panel. */
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+/* One pill for both kinds. A file says its name, an image carries a thumbnail
+   and its pixel size - two screenshots of the same window share a name and,
+   at 16px, a thumbnail, so the dimensions are what tell them apart. */
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* `min-width: 0` as well as the cap: a flex item will not shrink below its
+     content on its own, and a pill's content is a name on one line - so in a
+     narrow tab, or for the quote, it stretched the row sideways instead of
+     ending in an ellipsis. */
+  min-width: 0;
+  max-width: min(100%, 260px);
+  /* Stated rather than left to the contents: a thumbnail is taller than a line
+     of text, so without this the row comes out at two heights. */
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 3px 6px 3px 9px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  /* Stated, not inherited by luck: a chip in the composer is a div and picks
+     up the panel's foreground, but the one under a sent message is a button,
+     and a button takes the UA's `buttontext` - black - unless told otherwise.
+     That is why the name read as black on the bubble and nowhere else.
+     `inherit` rather than a token, so it follows whatever surface it sits on. */
+  color: inherit;
+  font-size: 0.9em;
+}
+
+.chip-image {
+  /* The thumbnail is square-ish and sits against the edge, so it needs less
+     room in front of it than a bare name does. */
+  padding-left: 4px;
+}
+
+/* Nobody attached this one - it is what the editor happens to be showing - so
+   it is outlined rather than filled, and stands apart from the chips that were
+   chosen deliberately. */
+.chip-active {
+  border-style: dashed;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The part of a reply this message answers. The same pill as the folder and
+   the files, with the arrow every chat app draws on Reply, but the whole width
+   of the row: it is a line of prose, and 260px of it says nothing. */
+/* Longer than a file pill, since it is a sentence, but capped all the same:
+   with no cap a long quote stretched the message box past the panel and the
+   row scrolled sideways (reported 2026-11-28). It ends in an ellipsis; the
+   whole quote is on hover. */
+.chip-quote {
+  flex-basis: 100%;
+  max-width: min(100%, 420px);
+  color: var(--vscode-descriptionForeground);
+}
+
+.chip-quote > svg {
+  flex: none;
+}
+
+.chip-quote .chip-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Everything except the x: the thumbnail, the name and the size all open the
+   picture, which is what the same pill under a sent message already did. The x
+   stays a separate target - "look at this" and "get rid of it" cannot share a
+   surface, and that, not the name, is what this split was ever for.
+
+   `font` and `color` are inherited by hand because this is a button and the UA
+   gives one its own - the same trap `.chip` documents above, which is why the
+   name read as black on the bubble and nowhere else. `min-width: 0` lets the
+   name ellipsis inside it instead of pushing the pill past its max-width. */
+.chip-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+.chip-thumb {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--vscode-panel-border);
+}
+
+.chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-meta {
+  flex: none;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
+
+/* A quiet action at the end of the row, not a control competing with the
+   chips. Left to the browser it renders as a raised grey box, which is what
+   it did when this rule went missing. */
+.chips-clear {
+  align-self: center;
+  margin-left: 2px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+
+.chips-clear:hover,
+.chips-clear:focus-visible {
+  color: var(--accent);
+}
+
+.chip-remove {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 10px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.chip:hover .chip-remove,
+.chip-remove:focus-visible {
+  /* The fill and its dark ink, not the accent: the x is a character, and the
+     accent is drawn to be a rule, not to carry one. */
+  background: var(--accent-fill);
+  /* The edge a light fill needs on a light theme - see `--accent-fill`. */
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--on-accent);
+}
+
+.attach-error {
+  padding: 8px 12px 0;
+  color: var(--vscode-errorForeground);
+  font-size: 0.9em;
+}
+
+/* Images in a sent turn, as pills. The bubble is right-aligned, so they
+   follow it. Clicking one opens the picture. */
+.sent-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.sent-image {
+  cursor: pointer;
+  /* It is a button, so it starts with the browser's own font and alignment. */
+  font: inherit;
+  text-align: left;
+}
+
+.sent-image:hover {
+  border-color: var(--accent);
+}
+
+/* Fixed rather than absolute: the bubble may be scrolled anywhere, and the
+   picture should cover the panel from wherever it was clicked. */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.72);
+  cursor: zoom-out;
+}
+
+.lightbox img,
+.lightbox video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popup-deep);
+}
+
+/* The player is not a thing to zoom out of: the backdrop closes, it does not. */
+.lightbox video {
+  cursor: default;
+}
+
+/* A file Claude put in the chat with show_file.
+
+   A card across the transcript's width rather than a bubble on one side: it is
+   neither person's message, it is a thing both are looking at. The preview
+   leads and the name with its buttons closes it, the order a reader takes it
+   in - what is it, then what to do with it. */
+.file-preview {
+  align-self: stretch;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+/* A picture sits on the sunken surface, centred, at a height that leaves the
+   conversation around it readable. All of it is one click away. */
+.file-preview-image {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: var(--surface-sunken);
+  cursor: zoom-in;
+}
+
+.file-preview-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.file-preview-video {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  background: var(--surface-sunken);
+}
+
+.file-preview-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96px;
+  background: var(--surface-sunken);
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+.file-preview-markdown {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+/* About a screen of a long document. */
+.file-preview-markdown.is-clamped {
+  max-height: 22em;
+  overflow: hidden;
+}
+
+/* Fading out rather than cut, so it reads as "there is more" before the button
+   below says so - and only when there is more: on a short note the fade fell
+   across its last lines with nothing to bring them back. */
+.file-preview-markdown.is-faded {
+  -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
+  mask-image: linear-gradient(to bottom, #000 75%, transparent);
+}
+
+.file-preview-more {
+  display: block;
+  margin: 4px 12px 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.file-preview-note {
+  padding: 10px 12px;
+  background: var(--surface-sunken);
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+.file-preview-caption {
+  padding: 8px 12px 0;
+}
+
+/* The name takes what the buttons leave, and is the part that gives way: a
+   long file name is cut, a button never is. The buttons wrap below it when the
+   panel is narrow rather than squeezing the name to nothing. */
+.file-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 12px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
+
+.file-preview-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  font-family: var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-preview-size {
+  white-space: nowrap;
+}
+
+/* The one auto margin in the row: it pushes the buttons to the right edge. */
+.file-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+
+/* What the microphone is a corner of.
+
+   Wrapping the textarea rather than positioning against `.composer` itself:
+   the chips sit inside that too, so an icon pinned to its top-right lands over
+   them the moment anything is attached. */
+.composer-input {
+  position: relative;
+}
+
+/* What lays the draft out, for the input and for the copy of it drawn over it
+   while dictated words fade in (`DictatedWords.tsx`). One rule for both: a
+   pixel of difference would make the text jump whenever a word arrives. */
+.composer textarea,
+.dictated-words {
+  color: var(--vscode-input-foreground);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.5;
+  /* The right side is wide enough for the microphone to stand in, on every
+     line rather than only the first: a textarea wraps to one width, so the
+     alternative is text running under the icon whenever the draft grows. */
+  padding: 10px 44px 4px 12px;
+}
+
+.dictated-words {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+/* The input keeps its text, its caret and its selection, and only stops
+   painting the letters while the copy is there to paint them. */
+.composer-input:has(> .dictated-words) textarea {
+  color: transparent;
+  caret-color: var(--vscode-input-foreground);
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  max-height: 220px;
+  /* The height is set from JS as the draft grows; without this it jumps a
+     whole line at a time. */
+  transition: height var(--motion) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer textarea {
+    transition: none;
+  }
+}
+
+.composer textarea::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+  user-select: none;
+}
+
+/* One row while everything fits in one, and otherwise the buttons go to a row
+   of their own. The controls never wrap BESIDE them, which left Send floating
+   at half height: their basis is the width of all of them on one line, so it
+   is the buttons that do not fit. By what fits and not by the panel's width -
+   under 560px it used to be two rows with half of each empty. */
+.composer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 4px 8px 8px 10px;
+  user-select: none;
+}
+
+.composer-controls {
+  flex: 0 1 max-content;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* Session controls sit quietly until touched: they are settings, not the
+   primary action next to them. The tint hugs the label because the control is
+   only as wide as its text - see Pick.tsx for why the native select cannot be. */
+/* Standing in for a control whose answer has not arrived.
+
+   The model catalogue is a control request and lands a moment after the
+   panel does. Both the model name and whether the model has effort levels
+   come from it, so drawing them from a guess meant a raw id that turned into
+   a name and a picker that appeared and then vanished, on every reload.
+   Sized like a trigger so nothing moves when the real control replaces it. */
+.pick-loading {
+  display: inline-block;
+  width: 58px;
+  height: 21px;
+  border-radius: var(--radius-sm);
+  background: var(--vscode-foreground);
+  opacity: 0.08;
+  animation: pick-wait 1.4s ease-in-out infinite;
+}
+
+@keyframes pick-wait {
+  50% {
+    opacity: 0.16;
+  }
+}
+
+/* A placeholder that pulses forever is exactly what this setting is for. */
+@media (prefers-reduced-motion: reduce) {
+  .pick-loading {
+    animation: none;
+  }
+}
+
+.pick {
+  position: relative;
+  display: inline-flex;
+}
+
+.pick-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-family: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+  max-width: 14em;
+}
+
+.pick-trigger:hover,
+.pick-trigger[aria-expanded='true'] {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.16));
+}
+
+.pick-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-caret {
+  transform: rotate(90deg);
+  opacity: 0.55;
+}
+
+/* The reasoning effort on the Settings trigger: the menu's track in
+   miniature. `currentColor`, so it follows the trigger - muted at rest, the
+   Ultracode purple while that is on. */
+.effort-meter {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 9px;
+}
+
+.effort-meter-bar {
+  width: 2.5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+.effort-meter-bar.is-lit {
+  opacity: 1;
+}
+
+/* The popup opens upward: the composer sits at the bottom of the window, so a
+   downward list would run off the bottom of the editor. */
+.pick-popup {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  /* Both bounds are needed. min-width alone pushes the whole panel sideways in
+     a narrow tab - it is an absolutely positioned child, so it widens the
+     scroll area rather than being clipped by it.
+
+     min-width is what actually sets the width here: the options are flex rows
+     whose text has `min-width: 0`, so they contribute their min-content to the
+     popup's shrink-to-fit and it never reaches max-width on its own. Widening
+     is therefore a floor, not a ceiling - and the floor is what keeps a
+     one-line description on one line. */
+  min-width: min(24em, calc(100vw - 24px));
+  max-width: min(26em, calc(100vw - 24px));
+  /* A floor under the height, not the height itself: `usePickPlacement` sets
+     the real one inline from the room actually above the menu, and half the
+     window is only what is left if that never runs. Half was too little on a
+     short window - the Appearance list scrolled with 291px going spare. */
+  max-height: 50vh;
+  /* A column: the title or the way back on top, the rows in the middle -
+     the only part that scrolls - and the footer underneath. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* A menu, not a message - it follows the editor's menus, not the transcript. */
+  border-radius: var(--radius);
+  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+  background: var(--vscode-menu-background, var(--vscode-dropdown-background));
+  box-shadow: var(--shadow-popup-deep);
+  outline: none;
+  animation: pick-open 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A rise and a fade, and no scale. With `scale(0.98)` here the icons were
+   drawn a pixel low for as long as the menu was scaled and jumped up when it
+   stopped (reported 2026-11-28; measured 1.00px at 1x, 1.25x and 1.5x, the
+   text not moving at all). A translation alone lands where it ends. */
+@keyframes pick-open {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.pick-head {
+  flex: none;
+  padding: 4px 4px 0;
+}
+
+.pick-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 2px 4px 4px;
+}
+
+/* Growing toward a taller list, the box is shorter than its rows until the
+   animation ends - a scrollbar for that long is a flicker, not a scroll. */
+.pick-popup.is-resizing .pick-body {
+  overflow-y: hidden;
+}
+
+/* A list opening slides in from the right, the menu coming back from the
+   left - the direction the chevron and the back arrow point. */
+.pick-body.pick-slide-deeper {
+  animation: pick-slide-deeper 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pick-body.pick-slide-back {
+  animation: pick-slide-back 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes pick-slide-deeper {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes pick-slide-back {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
+/* The highlighted row's one line, for rows that do not say it in place.
+   One line tall even when empty, so a row with nothing to say does not make
+   the menu jump under the pointer. And as tall as its LONGEST line, for the
+   same reason: every line it can say sits in the one grid cell, and only the
+   current one is visible (`footLines` in Pick/entries.ts says why). */
+.pick-foot {
+  flex: none;
+  display: grid;
+  min-height: calc(1.4em + 13px);
+  padding: 6px 12px 7px;
+  border-top: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+.pick-foot-line {
+  grid-area: 1 / 1;
+}
+
+.pick-foot-line:not(.is-shown) {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick-popup,
+  .pick-body.pick-slide-deeper,
+  .pick-body.pick-slide-back {
+    animation: none;
+  }
+}
+
+/* The menu's own name, in the same hand as every other section heading in the
+   panel: uppercase, 0.82em, 0.04em of tracking, the quiet foreground. That is
+   what `.pick-group` below, `.history-title` and `.question-topic` all use, and
+   this was the one heading in the CSS not using it - so "Settings" sat in
+   sentence case directly above "SWITCHES" and read as a different kind of
+   thing. Fixing it here fixes the submenu titles too; they are this class. */
+.pick-popup-title {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px 6px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.82em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* The way back from a list to the menu it replaced (Pick/index.tsx). */
+.pick-back {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  padding: 2px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pick-back:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.16));
+}
+
+.pick-back:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* The box a long list is narrowed with, under its title. Its border, ink and
+   focus are the rename box's. */
+.pick-search {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 8px);
+  margin: 0 4px 6px;
+  padding: 5px 8px;
+  background: var(--surface);
+}
+
+.pick-nothing {
+  padding: 6px 10px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A heading inside the menu. It is not selectable and never highlights - the
+   keyboard walks options, not labels. */
+.pick-group {
+  padding: 8px 10px 2px;
+  font-size: 0.82em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.pick-option {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+}
+
+.pick-option-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* A choice may carry a line under its label; its tick stays with the label. */
+.pick-kind-choice .pick-option-line {
+  align-items: flex-start;
+}
+
+.pick-icon {
+  display: flex;
+  flex: none;
+  color: var(--vscode-descriptionForeground);
+}
+
+.pick-option.active .pick-icon {
+  color: inherit;
+}
+
+/* On or off, drawn as a switch: a tick meant both "chosen" and "on" until
+   2026-11-28, and a switch that was off was an empty gap. The track is the
+   theme's text at a fifth, so it reads on either theme with no literal. */
+.pick-switch {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 14px;
+  margin-left: 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--vscode-foreground) 22%, transparent);
+  transition: background 150ms;
+}
+
+.pick-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--vscode-foreground);
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pick-switch.is-on {
+  background: var(--vscode-button-background);
+}
+
+.pick-switch.is-on::after {
+  transform: translateX(12px);
+  background: var(--vscode-button-foreground);
+}
+
+/* A switch that cannot be turned on here. The label, glyph and track dim;
+   the detail beside them does not, because it is the part saying why. */
+.pick-option[aria-disabled='true'] {
+  cursor: default;
+}
+
+.pick-option[aria-disabled='true'] .pick-option-label,
+.pick-option[aria-disabled='true'] .pick-icon,
+.pick-option[aria-disabled='true'] .pick-switch {
+  opacity: 0.5;
+}
+
+/* Switches that are one decision, sharing a line. */
+.pick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 3px 8px 5px;
+}
+
+.pick-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+  border-radius: var(--radius-pill);
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.pick-chip.is-on {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--vscode-button-background) 30%, transparent);
+  color: var(--vscode-foreground);
+}
+
+.pick-chip.active {
+  box-shadow: 0 0 0 1px var(--vscode-focusBorder);
+}
+
+/* The effort track, under its row's label - past the icon column. */
+.pick-levels {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 3px 22px;
+}
+
+.pick-track {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 3px;
+}
+
+.pick-rung {
+  position: relative;
+  flex: 1 1 0;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--vscode-foreground) 20%, transparent);
+  cursor: pointer;
+  transition: background 120ms;
+}
+
+/* A rung is 6px tall and worth aiming at: the hit area is not. */
+.pick-rung::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+.pick-rung:hover {
+  background: color-mix(in srgb, var(--vscode-foreground) 38%, transparent);
+}
+
+.pick-rung.is-lit {
+  background: var(--vscode-button-background);
+}
+
+.pick-rung.is-lit.pick-tone-ultracode {
+  background: var(--vscode-charts-purple);
+}
+
+.pick-level-chip {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--vscode-charts-purple) 50%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--vscode-charts-purple);
+  font-size: 0.8em;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.pick-level-chip.is-on {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--vscode-charts-purple) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick-switch,
+  .pick-switch::after,
+  .pick-rung {
+    transition: none;
+  }
+}
+
+.pick-option.active {
+  background: var(--menu-highlight);
+}
+
+.pick-option-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pick-option-desc {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+/* The tick on a choice row: a column of its own, reserved whether the row is
+   chosen or not, so the labels do not step sideways as the answer moves. */
+.pick-check {
+  flex: none;
+  width: 1em;
+  margin-left: 10px;
+  text-align: center;
+  visibility: hidden;
+}
+
+.pick-check.is-on {
+  visibility: visible;
+}
+
+/* The chevron on a row that opens a list, in the same right-hand column as a
+   choice's tick. */
+.pick-arrow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  margin-left: 10px;
+  opacity: 0.7;
+}
+
+/* What the control on this row is currently set to. It is the whole reason a
+   picker can live in a menu at all: the row stays readable without opening
+   it, which is what the composer trigger used to be for. */
+.pick-detail {
+  flex: none;
+  margin-left: 10px;
+  max-width: 10em;
+  overflow: hidden;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ultracode is not the next rung up the effort ladder - it fans the work out
+   to subagents - so it is the one option in these menus that gets a colour of
+   its own, the way the desktop app marks it. Purple rather than the accent:
+   the accent already means "this is selected" three rules above, and a second
+   meaning on one colour is how a menu stops being readable at a glance.
+
+   `--vscode-charts-purple` because it is the only purple both themes declare
+   (#b180d7 dark, #652d90 light), so it stays legible in each without a literal
+   anywhere. The label carries it; the description stays quiet, or the row
+   turns into a block of colour. */
+.pick-tone-ultracode .pick-option-label,
+.pick-tone-ultracode .pick-detail {
+  color: var(--vscode-charts-purple);
+  font-weight: 600;
+}
+
+/* Plan mode, in the panel's own accent - the colour the pill it replaced was
+   drawn in, so nothing about how the mode reads has changed except where it
+   is said.
+
+   `--accent` and not a `--vscode-*` token because this one is the extension's
+   brand rather than the editor's. Measured against `--vscode-menu-background`:
+   8.73:1 on dark, a readable label, and 3.77:1 on light, the graphics bar
+   rather than the 4.5:1 a label owes - the pill's own long-standing trade on
+   light, kept through the move from clay to salmon. `test/pickMenuStyle.test.ts`
+   pins both numbers so a drift downward is caught. */
+.pick-tone-plan .pick-option-label,
+.pick-tone-plan .pick-detail {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* On the BUTTON rather than on `.pick-label` inside it, so the caret comes
+   with it: the caret is a CSS triangle built from `border-left: solid
+   currentColor`, so it follows whatever colour its own box inherits. Colouring
+   only the label left a coloured word beside a grey arrow, which reads as
+   two controls rather than one.
+
+   It also overrides `.pick-trigger`'s `--vscode-descriptionForeground`, which
+   is the muted ink every other trigger in the row wears. That is the point:
+   this is the one that is reporting a state rather than naming a setting. */
+.pick-trigger.pick-tone-plan {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The Settings trigger while Ultracode is on, for the same reason: it names a
+   state, and this one spends agents. The menu's purple, a fifth of the way to
+   the theme's text, because the trigger sits on the composer rather than on
+   the menu: the bare purple measures about 4.3:1 on the dark input background,
+   under what a label owes, and this clears 4.5:1 in both themes
+   (test/pickMenuStyle.test.ts). */
+.pick-trigger.pick-tone-ultracode {
+  color: color-mix(in srgb, var(--vscode-charts-purple) 80%, var(--vscode-foreground));
+  font-weight: 600;
+}
+
+/* Highlighted in its own colour rather than the menu's grey, so the one row
+   with a colour reads as chosen in that colour. A 12% film of the same purple
+   is as far as the fill can go before the label drops under 4.5:1 against it
+   (measured, and pinned in test/pickMenuStyle.test.ts), and the inset ring is
+   what makes so gentle a fill read as a highlight.
+
+   The effort row carries this tone while Ultracode is chosen, so it lights
+   up in purple too when it is the highlighted row. */
+.pick-option.active.pick-tone-ultracode {
+  background: color-mix(in srgb, var(--vscode-charts-purple) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vscode-charts-purple) 45%, transparent);
+}
+
+/* The same for Plan mode: a 12% film of its own accent, with the ring. */
+.pick-option.active.pick-tone-plan {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Scoped through the parent to outrank `.send:hover`, which fills with the
+   brand colour. Equal specificity would leave it to source order, and Stop
+   turning the brand colour on hover is exactly what that produced. */
+.composer-actions .send.stop {
+  background: transparent;
+  color: var(--vscode-foreground);
+  border: 1px solid var(--vscode-panel-border);
+}
+
+.composer-actions .send.stop:hover {
+  /* Deliberately identical to its resting state: the hover tint read as a
+     colour glitch on a button that is already the only thing to click. */
+  background: transparent;
+  border-color: var(--vscode-panel-border);
+  color: var(--vscode-foreground);
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+
+/* The microphone. An icon rather than a word, because a label beside Send
+   reads as a second way to send.
+
+   In the corner of the input rather than in the button row, and that is a fix
+   rather than a preference - see `MicButton.tsx`. Anchored to the TOP of the
+   input: the composer grows upward, so the icon rides up with a lengthening
+   draft and away from Stop, where a bottom anchor would hold it still a few
+   pixels above it. */
+.composer-input .mic-pick {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+}
+
+.mic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  transition:
+    color var(--motion) var(--ease),
+    background-color var(--motion) var(--ease);
+}
+
+.mic:hover {
+  color: var(--vscode-foreground);
+  background: var(--overlay-hover);
+}
+
+.mic:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Listening is a state, not a hover: it carries the panel's own colour and a
+   pulse, so a microphone left open is visible from across the screen. */
+.mic.is-listening,
+.mic.is-listening:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  animation: mic-pulse 1.6s var(--ease) infinite;
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic,
+  .mic.is-listening,
+  .mic.is-listening:hover {
+    transition: none;
+    animation: none;
+  }
+}
+
+.send {
+  border: none;
+  border-radius: 5px;
+  padding: 4px 12px;
+  cursor: pointer;
+  /* The panel's own colour, not the editor's: everything else here is
+     salmon, and a blue primary button was the one thing that read as
+     borrowed from somewhere else. The edge is a shadow rather than a border
+     so the button keeps its size; see `--accent-fill` for why it has one. */
+  background: var(--accent-fill);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--on-accent);
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.send:hover:not(:disabled) {
+  background: var(--accent-fill-hover);
+}
+
+.send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* --------------------------------------------------------- live activity */
+
+/* Collapsed rather than unmounted. Height and opacity are animated together so
+   the composer slides instead of jumping under the cursor. */
+.live,
+.live-agents,
+.plan {
+  max-height: 0;
+  opacity: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+  transition:
+    max-height var(--motion) var(--ease),
+    opacity var(--motion) var(--ease),
+    margin-bottom var(--motion) var(--ease),
+    padding-top var(--motion) var(--ease),
+    padding-bottom var(--motion) var(--ease);
+}
+
+.live.is-visible,
+.live-agents.is-visible,
+.plan.is-visible {
+  max-height: 60vh;
+  opacity: 1;
+  margin-bottom: 8px;
+  /* These sit over the transcript rather than in it, so they need an edge of
+     their own: expanded, their contents ran straight into the conversation
+     above and the two read as one block of text. */
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--vscode-panel-border));
+  box-shadow: 0 2px 10px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.25));
+  /* ONE padding for the three, not one each. They stack directly on top of one
+     another above the composer, so a strip paying 8px where its neighbour pays
+     6px is 4px taller on an otherwise identical row - which is what was
+     reported, 2026-09-22, as "the heights differ by a couple of pixels".
+     Each block was written at its own time and kept the value it was born with
+     (`.live` 8px, `.live-agents` 6px, `.plan` later joined the 6px rule), and
+     the animation refactor that pulled the padding out here preserved both
+     rather than choosing between them.
+     `scripts/probe-strip-heights.mjs` measured it: borders 1px and head rows
+     17px on all three, so the padding was the entire difference. */
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.live {
+  flex: none;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.live-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* Shared by every expand/collapse caret that is a real affordance rather than
+   a decoration (the live strip's view toggle, the plan pin's disclosure): same
+   trailing position, same size, same accent colour, so the two don't read as
+   two different controls. At the plain `.caret` 4px it read as a speck against
+   a dark panel, so here it is bigger and carries the accent. */
+.expand-caret {
+  margin-left: auto;
+  flex: none;
+  border-left-width: 6px;
+  border-top-width: 5px;
+  border-bottom-width: 5px;
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* Rotated a third of the way round per position, so the control's own shape
+   says which of the three it is in. */
+.live.is-all .expand-caret {
+  transform: rotate(90deg);
+}
+
+.live.is-one .expand-caret {
+  transform: rotate(180deg);
+}
+
+/* The plan pin sits right beside the live strip and shares this caret, so its
+   resting (closed) state should read the same way: pointing left, as the live
+   strip does collapsed to one line. Pointing right there looked like a
+   different control. Open still rotates to the usual down-when-expanded. */
+.plan > summary > .expand-caret {
+  transform: rotate(180deg);
+}
+
+.plan[open] > summary > .expand-caret {
+  transform: rotate(90deg);
+}
+
+/* The subagents fold used the plain small .caret, left of the dot, in the
+   default dim colour - a third look next to the plan pin and the live strip's
+   matching accent-coloured caret at the trailing edge. Same position, same
+   colour, same resting direction as the plan pin now. */
+.live-agents > summary > .expand-caret {
+  transform: rotate(180deg);
+}
+
+.live-agents[open] > summary > .expand-caret {
+  transform: rotate(90deg);
+}
+
+/* The head runs four things together - what it is doing, the tokens, the tool
+   count, and the newest line - and at a glance they read as one sentence. A
+   dot between them is the least ink that says "these are separate facts". It
+   belongs to the segment that follows, so the first one never gets a leading
+   dot with nothing before it. The plan pin sits right above it with the same
+   8px gap, and its "Step 1 of 5" and the step's title ran together the same
+   way, so it takes the same dot, and so does the subagents line below it. */
+.live-count::before,
+.live-peek::before,
+.plan-current::before,
+.live-agents-count::before {
+  content: '·';
+  margin-right: 8px;
+  opacity: 0.45;
+}
+
+/* The one-line position: the newest line, on the head itself, so collapsing
+   the body does not collapse the answer to "what is it doing". */
+.live-peek {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 0.88em;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A new line of what a tool is doing rises in, as the heading beside it does.
+   A thought's line has no entrance: its words fade in a piece at a time
+   (`FadeText`), which is its own arrival. */
+.live-peek.is-arriving {
+  animation: morph-in var(--motion) var(--ease);
+}
+
+/* Keyed by its words in `LiveStatus`, so each new heading - Thinking,
+   Running Bash, Writing - rises in rather than swapping in one frame. */
+.live-label {
+  color: var(--vscode-foreground);
+  animation: morph-in var(--motion) var(--ease);
+}
+
+@keyframes morph-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+.live-count {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.88em;
+}
+
+.spinner {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  border-top-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The mascot: the extension icon, standing where the live strip's spinner
+   stood.
+
+   One face per moment - `liveMood` picks it - and every face MOVES. A still
+   face reads as a turn that has hung, which is the one thing this strip exists
+   to rule out; `test/mascot.test.ts` fails on a face with no motion.
+
+   Frames are held rather than tweened - `steps(1, end)` makes each keyframe a
+   frame with nothing in between - and every move is one cell of the icon's
+   grid. A pixel figure that glides looks cheap.
+
+   13px for a viewBox 13 cells tall, so one cell is one CSS pixel and the edges
+   land on whole pixels at 1x and at 2x. */
+.mascot {
+  flex: none;
+  width: 14px;
+  height: 13px;
+  color: var(--accent);
+  overflow: visible;
+}
+
+.mascot-bob,
+.mascot-eyes,
+.mascot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* How it moves. Each part is animated by ONE rule of one class, reading its
+   motion from a custom property the face sets - never by a face rule setting
+   `animation` itself. That shape is the point: the first version set it in
+   rules like `.mascot.is-thinking .mascot-eyes`, three classes, and both
+   rules that exist to stop the motion - reduced motion and the hidden strip
+   below - lost to every face, since a media query adds no specificity.
+   `test/mascot.test.ts` fails on a rule that sets it any other way.
+
+   No fallback in the `var()`: a part the face does not name reads a property
+   nobody set, which makes the declaration invalid at computed time and leaves
+   `animation` at its initial value - none, which is the fallback anyway. */
+.mascot-eyes {
+  animation: var(--mascot-eyes);
+}
+
+.mascot-eye {
+  animation: var(--mascot-eye);
+}
+
+/* Squashing from the bottom keeps it sitting on the line. */
+.mascot-bob {
+  transform-origin: bottom;
+  animation: var(--mascot-bob);
+}
+
+.mascot.is-thinking {
+  --mascot-eyes: mascot-ponder 3s steps(1, end) infinite;
+}
+
+.mascot.is-writing {
+  --mascot-eyes: mascot-scan 1.2s steps(1, end) infinite;
+}
+
+.mascot.is-tool {
+  --mascot-eyes: mascot-dart 0.8s steps(1, end) infinite;
+  --mascot-bob: mascot-bob 0.4s steps(1, end) infinite;
+}
+
+.mascot.is-working {
+  --mascot-bob: mascot-bob 0.5s steps(1, end) infinite;
+}
+
+.mascot.is-subagent {
+  --mascot-eyes: mascot-watch 2.4s steps(1, end) infinite;
+  --mascot-bob: mascot-bob 1.2s steps(1, end) infinite;
+}
+
+.mascot.is-waiting {
+  --mascot-bob: mascot-bob 1.6s steps(1, end) infinite;
+}
+
+.mascot.is-idle {
+  --mascot-eye: mascot-blink 1.8s steps(1, end) infinite;
+  --mascot-bob: mascot-bob 1.2s steps(1, end) infinite;
+}
+
+.mascot.is-compacting {
+  --mascot-bob: mascot-squash 0.8s steps(1, end) infinite;
+}
+
+.mascot.is-reopening {
+  --mascot-eye: mascot-blink 1.4s steps(1, end) infinite;
+}
+
+/* Nothing moves inside a collapsed strip. All three stay mounted while
+   collapsed, so that they can animate their own exit - and the mascot inside
+   one went on moving. That is not free the way the spinner was: a transform on
+   an SVG part inside a mask runs on the main thread, where a rotated box runs
+   on the compositor. Measured 2026-09-22 on the opening screen, where no
+   mascot is visible: 288 style recalcs and 39ms of main thread every two
+   seconds, against 4 and 3ms paused. Paused rather than stopped, so it picks
+   up mid-motion when the strip opens.
+
+   Two classes, which outranks every part of the mascot and the spinner, and
+   ties `.dot.running` - which it beats only by coming later in this file. */
+:is(.live, .live-agents, .plan):not(.is-visible) * {
+  animation-play-state: paused;
+}
+
+/* Glances, in whole cells. */
+@keyframes mascot-dart {
+  0% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-1px, 0);
+  }
+  45% {
+    transform: translate(1px, 0);
+  }
+  75% {
+    transform: translate(0, 0);
+  }
+}
+
+/* Up and to either side: a thought. */
+@keyframes mascot-ponder {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-1px, -1px);
+  }
+  50% {
+    transform: translate(1px, -1px);
+  }
+  80% {
+    transform: translate(0, 0);
+  }
+}
+
+/* Down, and along a line, and back to its start: writing. */
+@keyframes mascot-scan {
+  0% {
+    transform: translate(-1px, 1px);
+  }
+  25% {
+    transform: translate(0, 1px);
+  }
+  50% {
+    transform: translate(1px, 1px);
+  }
+  75% {
+    transform: translate(-1px, 1px);
+  }
+}
+
+/* Left, centre, right, centre: keeping an eye on the subagents. */
+@keyframes mascot-watch {
+  0% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-1px, 0);
+  }
+  40% {
+    transform: translate(0, 0);
+  }
+  55% {
+    transform: translate(1px, 0);
+  }
+  80% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes mascot-blink {
+  0%,
+  86% {
+    transform: scaleY(1);
+  }
+  88% {
+    transform: scaleY(0.15);
+  }
+  96% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes mascot-bob {
+  0% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(0, -1px);
+  }
+}
+
+@keyframes mascot-squash {
+  0% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.82);
+  }
+}
+
+/* The window of recent lines fades upward, so it reads as a stream rather than
+   a list that happens to be cut off. */
+/* Same fixed four lines, for the same reason. */
+.live-lines {
+  margin-top: 6px;
+  height: 6em;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  font-family: var(--mono);
+  font-size: 0.86em;
+  color: var(--vscode-descriptionForeground);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 75%);
+  mask-image: linear-gradient(to bottom, transparent, #000 75%);
+}
+
+.live-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: rise 0.2s ease;
+}
+
+/* Thinking as it is written: a few lines tall, scrolled to the newest words,
+   fading at the top so it reads as a window onto something still moving. */
+/* Three readable lines. The height has to buy a fourth, because the fade eats
+   the top of the box - at 4.6em with the gradient reaching full opacity only
+   halfway down, barely one line was legible. */
+/* A FIXED four lines, not "up to four". Growing with the content made the
+   strip jump between one line and four as thinking arrived, and since it sits
+   under the transcript every jump shoved the conversation up and down.
+   Anchored to the bottom so the newest words are the ones on screen, and so
+   short text is not the part the top fade eats. */
+.live-thinking {
+  margin-top: 6px;
+  height: 6em;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  font-size: 0.88em;
+  line-height: 1.5;
+  color: var(--vscode-descriptionForeground);
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28%);
+  mask-image: linear-gradient(to bottom, transparent, #000 28%);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Full: nothing is clipped or faded, and long commands wrap instead of
+   running off the edge. The strip stops being a peek and becomes readable. */
+.live.is-all .live-lines,
+.live.is-all .live-thinking {
+  -webkit-mask-image: none;
+  mask-image: none;
+  /* Released from the fixed four lines: this position exists to show all of
+     it, and `height` would otherwise still pin it at four. */
+  height: auto;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* The thought from the top, not the bottom: what overflows a flex-end column
+   goes out past its START, where no scrollbar reaches, so the beginning of a
+   long thought could not be read in the one position meant to show all of it
+   (scrollHeight 320 of 320 over 5.6k characters, measured 2026-11-30).
+   `LiveStatus` keeps the newest words in view by scrolling instead. Not the
+   activity lines: nothing scrolls them, so they stay anchored to the newest. */
+.live.is-all .live-thinking {
+  justify-content: flex-start;
+}
+
+.live.is-all .live-line {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-eyes,
+  .mascot-eye,
+  .mascot-bob,
+  .spinner,
+  .live-line,
+  .dot.running,
+  .ask,
+  .banner {
+    animation: none;
+  }
+
+  /* The entrances of messages and folds are taken back in their own block
+     further down, after the rules that grant them - see there for why. */
+
+  .live,
+  .live-agents,
+  .plan,
+  .caret {
+    transition: none;
+  }
+
+  .composer-stat {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------- error */
+
+.banner {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--vscode-inputValidation-errorBackground);
+  border: 1px solid var(--vscode-inputValidation-errorBorder);
+  color: var(--vscode-foreground);
+  word-break: break-word;
+  /* A one-line message wraps exactly as before - this only stops collapsing
+     the blank line and single newlines a longer message (like
+     MISSING_CLAUDE_MESSAGE) uses to separate its own paragraph from its two
+     ways out. */
+  white-space: pre-wrap;
+}
+
+/* The banner grew a button, so its text needs a box of its own to wrap inside
+   rather than wrapping around the control. Column rather than row: an error is
+   usually several lines, and a button parked at the end of the last one reads
+   as part of the sentence. */
+.banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* `pre-wrap` moves down here with it. On the flex container it would also
+   apply to the gap between the two children, which is not text. */
+.banner-text {
+  white-space: pre-wrap;
+}
+
+.banner-action,
+.banner-dismiss {
+  border: none;
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+
+.banner-action {
+  padding: 4px 12px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.banner-action:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+/* Waiting, not broken. The button stays on screen through the wait because it
+   is also the only thing saying a sign-in is in progress - a browser tab
+   opening behind the editor is not something this panel can see. */
+.banner-action:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.banner-action:focus-visible,
+.banner-dismiss:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* A warning about something still to come, not a failure, so it must not wear
+   the error colours of the banner it borrows its shape from. */
+.banner.is-notice {
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 12%, transparent);
+  border-color: color-mix(in srgb, var(--vscode-editorWarning-foreground) 60%, transparent);
+}
+
+.banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.banner-dismiss {
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+}
+
+.banner-dismiss:hover {
+  color: var(--vscode-foreground);
+}
+
+/* A memory the model saved, which is not a change to the project. Toned
+   rather than coloured: it is still a write, and a second accent colour in the
+   changed-files list would read as a warning about it. */
+.edit-path.is-memory {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
+}
+
+.fold-body.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* The reply while it is still arriving: same shape as the finished one, so the
+   swap to rendered Markdown does not move the text. */
+.turn-streaming {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* No cursor at the live edge since 2026-11-28: the owner asked for the block
+   that rode the end of the text to go, once the newest words were fading in
+   and the fade itself showed where the writing was. It was an `::after` on
+   the last block, out of the flow so that it never added a line the finished
+   reply would then take away (2026-11-11, `scripts/probe-bash-jump.mjs
+   --reply`); with nothing there, nothing can. */
+
+/* Arriving content. Deliberately opacity, blur and transform only: animating
+   height here would change scrollHeight mid-stream and fight the auto-scroll
+   that recalculates on every message.
+
+   Asked for by the owner on 2026-11-28: the row comes into focus out of a
+   slight blur as it rises. Softer than the old 180ms slide, which is the
+   point - rows read as arriving rather than blinking in. 3px is the least blur that hides the letters of a 13px
+   row, and the rise is the same 6px for every row.
+
+   With no hold at the start, where the row would stay fully clear for the
+   first 30%. A row takes its space the moment it mounts, so the hold was a
+   blank gap for 130ms - and a thinking fold lands 1ms before the reply under
+   it starts (`scripts/probe-thinking-order.mjs`), whose words fade in from
+   the first frame. The reply was readable before the fold above it, which
+   then appeared to be pushed in on top of it (reported the same day,
+   measured in the preview: fold half visible at 388ms, reply at ~220ms).
+   Starting at once, the fold is half there by about 50ms.
+ *
+ * Assistant prose is excluded, because it does not arrive - it is already on
+ * screen, written a frame at a time. When its finished block lands, the
+ * streaming element is replaced by the Markdown one, and animating that swap
+ * played an entrance for a paragraph the reader had just watched being typed:
+ * the whole answer appeared to flash and redraw.
+ *
+ * The parent is .stream-content, not .stream, and getting that wrong turned
+ * this rule off for a day without anyone editing it. It was written when
+ * messages were direct children of the scroller; nine hours later 52b5636
+ * wrapped them in .stream-content for the surface work, so the selector kept
+ * matching - the one wrapper, once, instead of every message. Verified in the
+ * preview: .stream had a single child and every message computed
+ * animation-name: none. A child combinator is a claim about the markup, so
+ * test/foldMotion.test.ts now holds the two together. */
+/* `.asks` is excluded because the card inside it already has this exact
+   animation of its own (`.ask, .banner` above) - and nested, the two played a
+   4px slide inside a 4px slide. It is the only child of this element that
+   brings its own entrance. */
+.stream-content > *:not(.turn-text):not(.asks) {
+  animation: arrive 320ms var(--ease) backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(6px);
+  }
+}
+
+/* The folds, the cards and the banner keep the short slide: they open under
+   the reader's own click, where a slow entrance reads as lag. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* The user's own message rises out of its corner with a little give. The curve
+   goes past its end by about 1%, which on a 5% change of scale is a third of a
+   pixel on a 600px bubble: felt as give, never seen as a bounce. Same
+   specificity as the entrance above, and after it, which is what wins. */
+.stream-content > .turn-user:not(.asks) {
+  transform-origin: right bottom;
+  animation: bubble-in 360ms cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.95);
+  }
+}
+
+/* A row that takes the place of one already on screen does not enter, for the
+   reason assistant prose does not: the reader has been looking at it. A
+   finished call replaces its own draft, and a second call turns the lone row
+   above it into "2 tool calls" - a new element, so the entrance played again
+   and the line vanished and faded back in. Reported 2026-11-11 with the rest of
+   the blinking around every Bash call. The draft itself still enters: it is the
+   arrival. Every selector here matches the entrance rule's specificity, and
+   being after it is what wins. */
+.stream-content > .tool:not(.is-drafting),
+.stream-content > .edit:not(.is-drafting),
+.stream-content > .tool-group.fold,
+.stream-content > .work:not(.asks) {
+  animation: none;
+}
+
+/* Except where no draft was drawn: compact work hides a call while it is
+   written (`StreamingTool`'s `inRun`), so a lone finished row is the arrival
+   itself and appeared in one frame. */
+.stream-content[data-windowed] > .tool:not(.is-drafting) {
+  animation: arrive 320ms var(--ease) backwards;
+}
+
+/* A row that arrives in a work window while it is watched - the window
+   itself does not enter, it takes over rows already on screen. Opening a
+   folded one brings its rows in the way a fold's body comes in; opening a
+   live one does not, since its rows are the ones being watched. */
+.work-row.is-arriving {
+  animation: arrive 320ms var(--ease) backwards;
+}
+
+.work-body.is-unfolding {
+  animation: enter var(--motion) var(--ease);
+}
+
+/* A call the model is writing leaves the way it arrived: it folds up and fades
+   under the finished row that replaced it, instead of vanishing in one frame
+   (measured: 99px gone at once, the transcript jumping by it). It also gives
+   back the gap above it, or that would be the last jump instead. Same
+   specificity as the entrance further up, so being after it is what wins.
+   `--leave-from` is its own height, set by `StreamingTool` as it starts.
+   Narration a work window has just taken in leaves the same way, from where
+   it stood (`LeavingNarration`). */
+.stream-content > .is-drafting.is-leaving,
+.stream-content > .turn-text.is-leaving {
+  /* Overridden inline with the measured height. The measuring happens on the
+     first leaving frame, under this very rule, so the default has to be a cap
+     nothing reaches: a 120px one cut every taller draft down to 120 before it
+     could be read, and the fold then started with a jump. */
+  --leave-from: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+  animation: draft-leave var(--motion) var(--ease) forwards;
+}
+
+@keyframes draft-leave {
+  from {
+    max-height: var(--leave-from);
+  }
+  to {
+    max-height: 0;
+    margin-top: calc(-1 * var(--stream-gap));
+    opacity: 0;
+  }
+}
+
+/* The box of lines under a file being written arrives with the first line,
+   not with the row - so it is given the row's entrance of its own. */
+.edit.is-drafting > .fold-body.diff {
+  animation: enter var(--motion) var(--ease);
+}
+
+/* Folds. Only the opening is animated: a closing <details> stops rendering its
+   content before a transition could run, and the workarounds cost more than the
+   half-second of polish is worth.
+
+   **Every fold's body must be named here, and one was missed for a day.** The
+   plan pin landed 68 minutes after this rule and its body is an <ol> rather
+   than a div, so it opened with no animation at all while the three beside it
+   faded in - reported as "the animations disappeared", which is what a fold
+   that never had one looks like next to three that do.
+   `test/foldMotion.test.ts` now reads the components and fails on the fifth. */
+details[open] > .fold-body,
+details[open] > .agent-body,
+details[open] > .live-agents-body,
+details[open] > .peer-body,
+details[open] > .plan-list,
+details[open] > .history-archive-rows,
+details[open] > .mcp-tools {
+  animation: enter var(--motion) var(--ease);
+}
+
+/* Reduced motion, for the entrances above.
+   **Here, below them, and not in the
+   panel's main reduced-motion block**: a media query adds no specificity, so
+   each of these ties with the rule that grants the animation and the later one
+   wins. In the main block, which is earlier in the file, every one of them lost
+   - measured 2026-10-03 with the preference emulated, an arriving message and
+   an opened fold both still computed `animation-name: enter`. The message rule
+   also needs both `:not`s, or it is the less specific of the two.
+
+   The fold bodies are the same seven as the rule that grants the animation,
+   and have to stay the same seven: one listed there and missing here animates for
+   the one reader who asked for no motion. */
+@media (prefers-reduced-motion: reduce) {
+  .stream-content > *:not(.turn-text):not(.asks),
+  .stream-content > .turn-user:not(.asks),
+  .live-label,
+  .live-peek.is-arriving,
+  .edit.is-drafting > .fold-body.diff,
+  .work-row.is-arriving,
+  .stream-content[data-windowed] > .tool:not(.is-drafting),
+  .work-body.is-unfolding,
+  details[open] > .fold-body,
+  details[open] > .agent-body,
+  details[open] > .live-agents-body,
+  details[open] > .peer-body,
+  details[open] > .plan-list,
+  details[open] > .history-archive-rows,
+  details[open] > .mcp-tools {
+    animation: none;
+  }
+
+  /* No fold to watch, so a let-go draft is simply gone, as it used to be. */
+  .stream-content > .is-drafting.is-leaving,
+  .stream-content > .turn-text.is-leaving {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ markdown */
+
+/* The CLI reporting its own action - quieter than either side of the
+   conversation, because neither party said it. */
+.turn-note {
+  align-self: center;
+  max-width: 90%;
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+  text-align: center;
+}
+
+/* A pause with a cost: the last retry before a turn fails. Amber rather than
+   the error colour - nothing is broken, and painting it as broken is the
+   misreading in the other direction.
+
+   NOT `--vscode-charts-orange`, which is what this said until 2026-08-28 and
+   is the trap written up at the top of this file: `charts.*` is a token almost
+   no theme sets, and VS Code's fallback for it is not independent - measured
+   against a real report, it landed BLUE on one installed theme. `--stat-warn`
+   is built from `editorWarning.foreground`, which VS Code gives a concrete
+   literal default because it colours the editor's own squiggles. */
+.turn-note.is-warn {
+  color: var(--stat-warn);
+}
+
+/* Work being turned AWAY, which today is one thing: a plan limit reached.
+   Reported 2026-08-28 as the hardest line on screen to read while being the
+   most important one on it - it shared `is-warn` with the line that says the
+   limit is merely CLOSE, so the two states looked alike, and both were painted
+   with the charts token above.
+
+   Red is right here in a way it is not one row up. "Close to the limit" is
+   advice and work still goes through; this one means nothing goes through
+   until the window resets, and that is the same weight as an error even though
+   nothing is broken. */
+.turn-note.is-danger {
+  color: var(--stat-danger);
+}
+
+/* Where the conversation above was folded into a summary. A rule across the
+   width rather than a centred pill like `.turn-note`, because it marks a
+   BOUNDARY and not an aside: everything above it has left the model's memory,
+   and the line is the only thing on screen that says where that edge is. */
+.turn-compaction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
+
+.turn-compaction::before,
+.turn-compaction::after {
+  flex: 1;
+  height: 1px;
+  background: var(--vscode-panel-border);
+  content: '';
+}
+
+/* The same divider as a fold's summary, once the CLI has replayed what it
+   folded the conversation into. The rules on either side stay; the caret
+   goes between the left one and the words, so the line still reads centred
+   and now reads as something to open. `details.fold > summary` already sets
+   the flex row, the pointer and no marker - only the vertical alignment is
+   the divider's own, since a 1px rule sits on the middle, not the baseline. */
+details.fold.compaction > summary.turn-compaction {
+  align-items: center;
+}
+
+/* What the model remembers now: a quieter block under the line rather than
+   a bubble, indented like every other fold body and boxed so a long summary
+   reads as one record and not as the conversation continuing. */
+.fold-body.compaction-summary {
+  padding: 8px 12px;
+  /* Rendered markdown, not raw text: the shared `.fold-body` is pre-wrap for
+     the Thinking fold's prose, and under `.md` blocks that turned every
+     source newline into a blank line - "1." a paragraph above its own
+     title. The same override `.turn-text` carries for the same reason. */
+  white-space: normal;
+}
+
+/* One memory file (or a synthesized digest) folded into a turn, inside the
+   "Recalled from memory" fold. */
+.memory-recall {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.memory-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.memory-scope {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.78em;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.memory-path {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+a.memory-path {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.memory-path:hover {
+  text-decoration: underline;
+}
+
+.memory-body {
+  flex-basis: 100%;
+  /* Rendered markdown, so `normal` for the reason `.compaction-summary` gives:
+     under the fold's pre-wrap every hard-wrapped source line stayed a line. */
+  white-space: normal;
+  word-break: break-word;
+  opacity: 0.9;
+}
+
+.turn-text {
+  white-space: normal;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p {
+  margin: 0 0 0.7em;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin: 1em 0 0.4em;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.md ul,
+.md ol {
+  margin: 0 0 0.7em;
+  padding-left: 1.4em;
+}
+
+.md li {
+  margin: 0.2em 0;
+}
+
+.md code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-sunken);
+}
+
+/* A code span `looksLikePath` recognised. Underline rather than a colour
+   change: `.md code` already sits on its own tinted pill, and swapping its
+   text colour would read as a syntax-highlighting choice rather than as
+   "this opens something". */
+.md-path {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.md-path:hover {
+  background: var(--overlay-hover);
+}
+
+.md-path:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Tighter than the message around it on purpose: a nested corner reads wrong
+   when it matches its parent's.
+
+   A `<pre>` does not wrap on its own, and this panel is a side bar rather than
+   an editor - so a fenced block of prose or a long command scrolled sideways
+   forever and the reader had to drag a scrollbar to finish a sentence. Wrapped
+   instead: the width of the panel is the width of the line. `overflow-x` stays
+   as the escape for the one thing wrapping cannot fold, an unbroken run with
+   nowhere to break. */
+.md pre {
+  margin: 0 0 0.7em;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--surface-sunken);
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+}
+
+/* ---------------------------------------------------------- code blocks */
+
+/* A fence carries its own frame: the language it is in, and the one button
+   anyone wants from it. Nothing else - a block is read far more often than it
+   is acted on. */
+.md .code-block {
+  margin: 0 0 0.7em;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  padding: 3px 5px 0 12px;
+}
+
+.code-lang {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  color: var(--vscode-descriptionForeground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dimmed rather than hidden until hover: a control that only appears under a
+   pointer is one a keyboard user never finds. */
+.code-copy {
+  flex: none;
+  padding: 1px 7px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-font-family);
+  font-size: 0.8em;
+  opacity: 0.65;
+  cursor: pointer;
+  transition: opacity var(--motion) var(--ease);
+}
+
+.md .code-block:hover .code-copy,
+.code-copy:focus-visible {
+  opacity: 1;
+}
+
+.code-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.16));
+  color: var(--vscode-foreground);
+  opacity: 1;
+}
+
+.code-copy:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.md .code-block pre {
+  margin: 0;
+  padding: 2px 12px 10px;
+  border-radius: 0;
+  background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-copy {
+    transition: none;
+  }
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-literal,
+.hljs-built_in,
+.hljs-type,
+.hljs-selector-tag,
+.hljs-doctag,
+.hljs-meta .hljs-keyword {
+  color: var(--syntax-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-char.escape_,
+.hljs-symbol,
+.hljs-attr,
+.hljs-attribute,
+.hljs-meta .hljs-string,
+.hljs-selector-attr,
+.hljs-selector-pseudo,
+.hljs-template-variable,
+.hljs-subst {
+  color: var(--syntax-string);
+}
+
+.hljs-number,
+.hljs-variable.constant_,
+.hljs-bullet,
+.hljs-link {
+  color: var(--syntax-number);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.class_,
+.hljs-name,
+.hljs-tag .hljs-name,
+.hljs-section,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-property {
+  color: var(--syntax-name);
+}
+
+/* A meta line - a shebang, a shell prompt, a preprocessor - is scaffolding
+   around the code rather than part of it. */
+.hljs-meta,
+.hljs-meta .hljs-prompt_,
+.hljs-punctuation,
+.hljs-params,
+.hljs-variable,
+.hljs-operator {
+  color: inherit;
+}
+
+/* Diffs carry the same two colours the changed-file rows do. */
+.hljs-addition {
+  color: var(--vscode-charts-green, inherit);
+}
+
+.hljs-deletion {
+  color: var(--vscode-charts-red, inherit);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}
+
+.md blockquote {
+  position: relative;
+  margin: 0 0 0.7em;
+  padding-left: 10px;
+  border-left: 2px solid var(--vscode-panel-border);
+  color: var(--vscode-descriptionForeground);
+}
+
+.md table {
+  border-collapse: collapse;
+  margin: 0 0 0.7em;
+  display: block;
+  overflow-x: auto;
+}
+
+.md th,
+.md td {
+  border: 1px solid var(--vscode-panel-border);
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.md hr {
+  border: none;
+  border-top: 1px solid var(--vscode-panel-border);
+  margin: 1em 0;
+}
+
+.md-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+
+/* Only a link that opens gets the affordance. One that does not - a mailto, a
+   scheme the host will not launch - keeps the colour and stays plain text,
+   which is what every link in the panel used to be. */
+.md-link-open {
+  cursor: pointer;
+}
+
+.md-link-open:hover {
+  text-decoration: underline;
+}
+
+.md-link-open:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------------- plan */
+
+.plan {
+  flex: none;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.plan > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  color: var(--vscode-descriptionForeground);
+}
+
+.plan > summary::-webkit-details-marker {
+  display: none;
+}
+
+.plan-label {
+  flex: none;
+  color: var(--vscode-foreground);
+}
+
+/* What is being worked on right now, so the collapsed row still says something. */
+.plan-current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9em;
+  /* Room inside the clip for the glow round the words (`.plan-current-words`),
+     given back by the margin so nothing moves. Without it the glow ended flush
+     on the last letter. */
+  padding-inline-end: 4px;
+  margin-inline-end: -4px;
+}
+
+/* Dismissing a plan the conversation walked away from.
+   Built on `.chip-remove`'s recipe rather than a new one - it is the same
+   thing, a small x that undoes a small thing - down to taking the accent FILL
+   on hover rather than the brand colour, because the x is a character and a
+   character on the brand orange measures 3.12:1.
+
+   `margin-left: auto` here rather than leaving it to the caret's: this button
+   sits before the caret in the DOM, so without it the free space collects to
+   the caret's left and the x ends up jammed against the step title. It absorbs
+   the space first and the caret then follows it to the right edge. */
+.plan-dismiss {
+  flex: none;
+  /* NO `margin-left: auto`, which is what it had and why it landed in the
+     middle of the row: the caret already has one, so two of them SPLIT the
+     free space and the x came to rest halfway along. It belongs beside the
+     title it acts on, so it takes no free space and the caret's own auto
+     still carries the caret to the right edge. */
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  /* Only once the pin is being looked at. It is a destructive control on a
+     row someone reads at a glance all day, and a permanent x invites the
+     accidental press. Focus still reveals it, so it is reachable by keyboard
+     without a mouse ever being near it. */
+  opacity: 0;
+}
+
+/* Collapsed, the pin is a one-line status read at a glance all day, and a
+   destructive control has no business sitting on it - hover or not. Asked for
+   twice on 2026-08-28: hover-only was not the ask, gone-while-collapsed was.
+   `display: none` rather than `opacity: 0` on purpose - a transparent button
+   still takes clicks and still takes Tab, which is the accidental press this
+   is meant to prevent. */
+.plan:not([open]) .plan-dismiss {
+  display: none;
+}
+
+.plan[open]:hover .plan-dismiss,
+.plan[open] .plan-dismiss:focus-visible {
+  opacity: 1;
+}
+
+.plan-dismiss:hover,
+.plan-dismiss:focus-visible {
+  background: var(--accent-fill);
+  /* The edge a light fill needs on a light theme - see `--accent-fill`. */
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--on-accent);
+}
+
+.plan-list {
+  /* Room at the sides for `.plan-glow`, given back by the margin so the
+     steps stay under the label. A glow wider than the list overflowed it,
+     and `overflow-y: auto` turns that into a horizontal scrollbar. */
+  margin: 8px -4px 2px;
+  padding: 0 4px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.plan-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  /* For `.plan-glow`, which sits behind the step's words and in front of
+     nothing else. */
+  position: relative;
+  isolation: isolate;
+}
+
+.plan-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* Centred on itself rather than inheriting .plan-item's baseline: a glyph
+     sits fine on a text baseline, but the spinner is a plain circle with none
+     - baseline-aligned it read as sunk below the title next to it. */
+  align-self: center;
+  width: 1em;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The strike is always there and only its colour changes, so a step being
+   ticked fades into struck-through rather than snapping - a line-through
+   itself cannot transition. */
+.plan-title {
+  text-decoration: line-through;
+  text-decoration-color: transparent;
+  transition:
+    color var(--motion) var(--ease),
+    text-decoration-color var(--motion) var(--ease);
+}
+
+.plan-item.completed .plan-title {
+  text-decoration-color: currentColor;
+  color: var(--vscode-descriptionForeground);
+}
+
+.plan-item.completed .plan-mark {
+  color: var(--vscode-charts-green, #89d185);
+}
+
+.plan-item.in_progress .plan-title {
+  color: var(--vscode-foreground);
+}
+
+.plan-item.pending .plan-title {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The moment a step changes (`session/planMotion.ts`). A finished step's check
+   draws itself left to right, and the step taking over glows and fades - held
+   for half the run so it is noticed, then let go. The
+   collapsed row's title rises in as the live strip's heading does, and
+   glows the same way when it is a step just started. */
+.plan-mark.is-drawn {
+  animation: check-draw 200ms ease-out both;
+}
+
+@keyframes check-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+.plan-glow {
+  position: absolute;
+  inset: 0 -4px;
+  z-index: -1;
+  border-radius: 4px;
+  pointer-events: none;
+  /* 1.2s is `PLAN_FRESH_MS` in planMotion.ts, which decides how long a step
+     counts as just started; change the two together. */
+  animation: plan-glow 1.2s ease-out forwards;
+}
+
+@keyframes plan-glow {
+  0%,
+  50% {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.plan-label + .plan-current {
+  animation: morph-in var(--motion) var(--ease);
+}
+
+/* Padding given back by the margin, so the glow has room round the words
+   without the row moving by it. */
+.plan-current-words.is-fresh {
+  padding-inline: 4px;
+  margin-inline: -4px;
+  border-radius: 4px;
+  /* The glow only: the words are inline, where a transform does nothing, and
+     the line round them already plays `morph-in`. */
+  animation: plan-glow 1.2s ease-out forwards;
+}
+
+/* Here and not in the panel's later reduced-motion block, which sits ABOVE
+   these rules: a media query adds no specificity, so an override only wins
+   from lower in the file (`test/foldMotion.test.ts`). */
+@media (prefers-reduced-motion: reduce) {
+  .plan-mark.is-drawn,
+  .plan-glow,
+  .plan-label + .plan-current,
+  .plan-current-words.is-fresh {
+    animation: none;
+  }
+
+  .plan-title {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------ remote control */
+
+/* Beside the pickers rather than inside the Settings menu: those switches are
+   local and instant, this one reaches a service and can refuse. Quiet by
+   default - a session that is NOT on a phone is the ordinary state, and a
+   control shouting about it would be noise on every session. */
+.composer-remote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: center;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.composer-remote:hover {
+  background: var(--surface);
+}
+
+.composer-remote:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Connected says so with the dot and nothing else.
+
+   It used to ring the whole control in green as well, which read as a chip -
+   and once Device arrived beside Remote, as two chips sitting in a row of
+   plain words. Reported 2026-08-30 asking for the circle on its own, which is
+   also the quieter answer: the state is still visible from across the room,
+   the label is still a label. */
+.composer-remote-connected .composer-remote-dot {
+  background: var(--vscode-charts-green);
+}
+
+/* Connecting, like connected above, is the dot alone - asked for in the same
+   breath on 2026-08-30. A label that changes colour while it waits is the
+   loudest thing in the row for the few seconds it is least worth reading. */
+.composer-remote-connecting .composer-remote-dot {
+  background: var(--stat-warn);
+}
+
+.composer-remote-error {
+  color: var(--vscode-errorForeground);
+}
+
+/* The dot carries the state as colour so the label can stay a plain word.
+   currentColor is the default, which now serves error alone - the one state
+   whose words are worth colouring, because it is a failure the reader has to
+   notice. Connected and connecting name the dot directly, above. */
+.composer-remote-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Off is the default state and gets no colour at all: a grey dot beside grey
+   text reads as "not on", which is exactly what it is. */
+.composer-remote-off .composer-remote-dot {
+  background: transparent;
+  border: 1px solid var(--vscode-descriptionForeground);
+}
+
+/* ============================================================================
+   The tooltip, and the anchors that need a wrapper to have one.
+
+   Every hint in the panel is this now - `data-tooltip` on the element, one
+   `TooltipHost` at the root drawing it. The reasoning, including why it is not
+   a native `title=` any more, is at the top of `components/Tooltip.tsx`.
+   ============================================================================ */
+
+/* Positioned by `placeTooltip`, in viewport coordinates - hence `position:
+   fixed`, with left/top set inline beside it. Fixed rather than absolute is
+   also what lets it escape the transcript's own clipping: the rows it
+   describes sit inside scrollers and folds that would otherwise cut it off.
+
+   z-index above `.pick-popup` (10) and the lightbox's backdrop layer, because
+   a hint can legitimately be asked for over either. */
+.tooltip {
+  position: fixed;
+  z-index: 30;
+  /* The width IS the feature. A native title cannot take one, which is why the
+     workflow rows - whose hint carries a whole dispatch prompt and the agent's
+     result - were one unreadable line. `pre-wrap` keeps the newlines that text
+     already has and wraps what runs past the measure. */
+  max-width: min(32em, calc(100vw - 24px));
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 5px 9px;
+  /* An editor surface, not a transcript one: a hint belongs to the chrome, so
+     it follows the menus. Same four declarations as `.pick-popup`. */
+  border-radius: var(--radius-md);
+  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+  background: var(--vscode-menu-background, var(--vscode-dropdown-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  box-shadow: var(--shadow-popup);
+  font-size: 0.92em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  /* Long paths and prompt text are the two things most often in here, and
+     neither has spaces to break at. Without this a single path widens the box
+     to its max and then overflows it. */
+  overflow-wrap: anywhere;
+  /* It is never the target of anything. Leaving it hittable lets it land under
+     the pointer that summoned it, which fires an out on the anchor and closes
+     the hint the moment it appears - a flicker with no obvious cause. */
+  pointer-events: none;
+}
+
+/* A wrapper that exists only to carry a hint for a control that cannot: a
+   disabled button dispatches no pointer events in Chromium, so `data-tooltip`
+   on the button itself is never found. See Tooltip.tsx.
+
+   `inline-flex` and NOT `display: contents`, which is the tempting answer
+   because it keeps the button a direct flex item of the row above. An element
+   with `display: contents` generates no box, and no box means
+   `getBoundingClientRect()` has nothing to report - the tooltip would be
+   placed against the origin, in the corner of the panel, for exactly the four
+   controls this wrapper exists to serve.
+
+   It is safe here because it was checked rather than assumed: main.css has no
+   child combinator on `button` anywhere, so nothing addresses these four as
+   direct children, and the rule that sizes them (`.ask-actions button`) is a
+   descendant selector that reaches through a wrapper unchanged. The wrapper
+   becomes the flex item at the button's own size, and the row's `gap` applies
+   to it identically. */
+.tooltip-anchor {
+  display: inline-flex;
+}
