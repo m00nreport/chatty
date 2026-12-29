@@ -69,7 +69,9 @@ describe('which open files are saved', () => {
 
   it('is found through a link, whichever side of it Claude names', async () => {
     // A process started in a linked folder can report the real path as its own.
-    const root = mkdtempSync(path.join(tmpdir(), 'save-link-'));
+    // The temporary folder can itself be a link, or a short name on Windows,
+    // and then the two sides differ before this test makes them.
+    const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'save-link-')));
     try {
       const [real, link] = [path.join(root, 'real'), path.join(root, 'link')];
       mkdirSync(real);

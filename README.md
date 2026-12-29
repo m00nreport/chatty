@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/VS%20Code-1.93%2B-blue?style=flat-square" alt="Requires VS Code 1.93 or newer">
 </p>
 
-# Chatty Powered by Claude: Subagent Tree & Live Thinking
+# Chatty: see what Claude Code is doing, right inside Visual Studio Code
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=m00nreport.claude-code-companion-vscode"><img src="https://raw.githubusercontent.com/m00nreport/chatty/main/public/install-vscode.png" height="68" alt="Install in VS Code, free on the Marketplace"></a>
@@ -18,7 +18,7 @@
   <a href="https://open-vsx.org/extension/m00nreport/claude-code-companion-vscode"><img src="https://raw.githubusercontent.com/m00nreport/chatty/main/public/install-open-vsx.png" height="68" alt="Get it on Open VSX for Cursor, Windsurf and VSCodium"></a>
 </p>
 
-**Chatty** is an extension for Anthropic's official Claude Code.
+**Chatty Powered by Claude** is an extension for Anthropic's official Claude Code.
 It is built on the same public `@anthropic-ai/claude-agent-sdk`. It adds its own
 panel that runs its own chat and shows the parts of a long run that you usually
 cannot see: what the subagents are doing right now, what the model is thinking,

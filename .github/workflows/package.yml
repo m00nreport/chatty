@@ -35,4 +35,4 @@ jobs:
           npm ci --ignore-scripts
           npm run package
       - name: Compare it with both stores
-        run: node scripts/compare-package.mjs ../version/*.vsix
+        run: node scripts/compare-package.mjs ../version/*.vsix --newest
