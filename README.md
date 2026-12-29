@@ -10,6 +10,12 @@
 
 # Chatty Powered by Claude: Subagent Tree & Live Thinking
 
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=m00nreport.claude-code-companion-vscode"><img src="https://raw.githubusercontent.com/m00nreport/chatty/main/public/install-vscode.png" height="68" alt="Install in VS Code, free on the Marketplace"></a>
+  &nbsp;
+  <a href="https://open-vsx.org/extension/m00nreport/claude-code-companion-vscode"><img src="https://raw.githubusercontent.com/m00nreport/chatty/main/public/install-open-vsx.png" height="68" alt="Get it on Open VSX for Cursor, Windsurf and VSCodium"></a>
+</p>
+
 **Chatty** is an extension for Anthropic's official Claude Code.
 It is built on the same public `@anthropic-ai/claude-agent-sdk`. It adds its own
 panel that runs its own chat and shows the parts of a long run that you usually
@@ -330,6 +336,12 @@ Right-click the microphone to choose:
 ![Words appearing in the message box while somebody talks, and going out as a message](https://raw.githubusercontent.com/m00nreport/chatty/main/public/features-images/hold-to-talk.gif)
 
 ## Getting started
+
+Install Chatty from the
+[Marketplace](https://marketplace.visualstudio.com/items?itemName=m00nreport.claude-code-companion-vscode),
+or from [Open VSX](https://open-vsx.org/extension/m00nreport/claude-code-companion-vscode)
+in Cursor, Windsurf and VSCodium. In the Extensions view of any of them, search
+for `Chatty Powered by Claude`.
 
 Click the Chatty icon on the left side bar and start a new
 session. It opens in an editor tab. You can also press `Ctrl+Alt+C`

@@ -56,6 +56,7 @@ export const GOES = [
   'scripts/demo.mjs',
   'scripts/dev.mjs',
   'scripts/export-public.mjs',
+  'scripts/make-buttons.mjs',
   'scripts/make-icon.mjs',
   'scripts/make-promo.mjs',
   'scripts/previewServer.mjs',
@@ -236,8 +237,8 @@ export function brokenLinks(files) {
   const has = (target) => files.has(target) || [...files.keys()].some((name) => name.startsWith(`${target.replace(/\/$/, '')}/`));
   return [...files].flatMap(([file, text]) =>
     /^[^/]*\.md$|^\.github\/.*\.md$/.test(file)
-      ? [...text.matchAll(/\]\(([^)\s]+)\)/g)]
-          .map(([, link]) => link.split('#')[0])
+      ? [...text.matchAll(/\]\(([^)\s]+)\)|\bsrc="([^"]+)"/g)]
+          .map(([, link, picture]) => (link ?? picture).split('#')[0])
           .filter((link) => link !== '' && (link.startsWith(RAW) || !/^[a-z]+:/i.test(link)))
           .filter((link) => !has(link.startsWith(RAW) ? link.slice(RAW.length) : path.posix.normalize(path.posix.join(path.posix.dirname(file), link))))
           .map((link) => `${file} links to ${link}, which the copy does not have`)

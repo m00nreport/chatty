@@ -123,8 +123,8 @@ describe('the scan', () => {
 
   it('finds a picture the README shows and the copy does not have', () => {
     const at = (name: string) => `https://raw.githubusercontent.com/m00nreport/chatty/main/public/${name}`;
-    const files = new Map([['README.md', `![one](${at('one.gif')}) ![two](${at('two.gif')})`], ['public/one.gif', '']]);
-    expect(brokenLinks(files)).toEqual([`README.md links to ${at('two.gif')}, which the copy does not have`]);
+    const files = new Map([['README.md', `![one](${at('one.gif')}) ![two](${at('two.gif')}) <img src="${at('three.png')}">`], ['public/one.gif', '']]);
+    expect(brokenLinks(files)).toEqual(['two.gif', 'three.png'].map((name) => `README.md links to ${at(name)}, which the copy does not have`));
   });
 
   it('finds a link to a file that stays private', () => {
